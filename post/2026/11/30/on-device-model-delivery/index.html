@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noodp" />
+        <title>端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理 - 编程心语</title><meta name="Description" content="模型动辄几百 MB，不能再塞进安装包。对比 Google Play AI Packs、Apple Background Assets 与自建 CDN 三条分发路线，附 Gradle、Swift、Python 可运行代码与灰度回滚清单。"><meta property="og:url" content="https://www.ithome.me/post/2026/11/30/on-device-model-delivery/">
+	<meta property="og:site_name" content="编程心语">
+	<meta property="og:title" content="端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理">
+	<meta property="og:description" content="模型动辄几百 MB，不能再塞进安装包。对比 Google Play AI Packs、Apple Background Assets 与自建 CDN 三条分发路线，附 Gradle、Swift、Python 可运行代码与灰度回滚清单。">
+	<meta property="og:locale" content="zh_CN">
+	<meta property="og:type" content="article">
+		<meta property="article:section" content="posts">
+		<meta property="article:published_time" content="2026-11-30T08:00:00+08:00">
+		<meta property="article:modified_time" content="2026-11-30T08:00:00+08:00">
+		<meta property="article:tag" content="端侧AI">
+		<meta property="article:tag" content="模型分发">
+		<meta property="article:tag" content="Play Asset Delivery">
+		<meta property="article:tag" content="Background Assets">
+		<meta property="article:tag" content="模型热更新">
+
+	<meta name="twitter:card" content="summary">
+	<meta name="twitter:title" content="端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理">
+	<meta name="twitter:description" content="模型动辄几百 MB，不能再塞进安装包。对比 Google Play AI Packs、Apple Background Assets 与自建 CDN 三条分发路线，附 Gradle、Swift、Python 可运行代码与灰度回滚清单。">
+			<meta name="twitter:site" content="@ChenCiki">
+<meta name="application-name" content="编程心语">
+<meta name="apple-mobile-web-app-title" content="编程心语"><meta name="theme-color" content="#ffffff"><meta name="msapplication-TileColor" content="#da532c"><link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5bbad5"><link rel="manifest" href="/site.webmanifest"><link rel="canonical" href="https://www.ithome.me/post/2026/11/30/on-device-model-delivery/" /><link rel="prev" href="https://www.ithome.me/post/2026/10/26/github-trending-weekly/" /><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css"><link rel="stylesheet" href="/css/style.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.1.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css"><script type="application/ld+json">
+    {
+        "@context": "http://schema.org",
+        "@type": "BlogPosting",
+        "headline": "端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理",
+        "inLanguage": "zh-CN",
+        "mainEntityOfPage": {
+            "@type": "WebPage",
+            "@id": "https:\/\/www.ithome.me\/post\/2026\/11\/30\/on-device-model-delivery\/"
+        },"image": ["https:\/\/www.ithome.me\/cover.png"],"genre": "posts","keywords": "端侧AI, 模型分发, Play Asset Delivery, Background Assets, 模型热更新","wordcount":  2250 ,
+        "url": "https:\/\/www.ithome.me\/post\/2026\/11\/30\/on-device-model-delivery\/","datePublished": "2026-11-30T08:00:00+08:00","dateModified": "2026-11-30T08:00:00+08:00","publisher": {
+            "@type": "Organization",
+            "name": "SimonChen","logo": "https:\/\/www.ithome.me\/logo.png"},"author": {
+                "@type": "Person",
+                "name": "Simon"
+            },"description": "模型动辄几百 MB，不能再塞进安装包。对比 Google Play AI Packs、Apple Background Assets 与自建 CDN 三条分发路线，附 Gradle、Swift、Python 可运行代码与灰度回滚清单。"
+    }
+    </script><script async src="https://www.googletagmanager.com/gtag/js?id=G-H1Q5563VR8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-H1Q5563VR8', { 'anonymize_ip': true });
+</script></head>
+    <body data-header-desktop="fixed" data-header-mobile="auto"><script type="text/javascript">(window.localStorage && localStorage.getItem('theme') ? localStorage.getItem('theme') === 'dark' : ('auto' === 'auto' ? window.matchMedia('(prefers-color-scheme: dark)').matches : 'auto' === 'dark')) && document.body.setAttribute('theme', 'dark');</script>
+
+        <div id="mask"></div><div class="wrapper"><header class="desktop" id="header-desktop">
+    <div class="header-wrapper">
+        <div class="header-title">
+            <a href="/" title="编程心语">编程心语</a>
+        </div>
+        <div class="menu">
+            <div class="menu-inner"><a class="menu-item" href="/posts/"> 文章 </a><a class="menu-item" href="/categories/"> 分类 </a><a class="menu-item" href="/tags/"> 标签 </a><a class="menu-item" href="/about-me/"> 关于 </a><span class="menu-item delimiter"></span><span class="menu-item search" id="search-desktop">
+                        <input type="text" placeholder="搜索文章..." id="search-input-desktop">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-desktop" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-desktop" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-desktop">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </span><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                    <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</header><header class="mobile" id="header-mobile">
+    <div class="header-container">
+        <div class="header-wrapper">
+            <div class="header-title">
+                <a href="/" title="编程心语">编程心语</a>
+            </div>
+            <div class="menu-toggle" id="menu-toggle-mobile">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+        <div class="menu" id="menu-mobile"><div class="search-wrapper">
+                    <div class="search mobile" id="search-mobile">
+                        <input type="text" placeholder="搜索文章..." id="search-input-mobile">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-mobile" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-mobile" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-mobile">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </div>
+                    <a href="javascript:void(0);" class="search-cancel" id="search-cancel-mobile">
+                        取消
+                    </a>
+                </div><a class="menu-item" href="/posts/" title="">文章</a><a class="menu-item" href="/categories/" title="">分类</a><a class="menu-item" href="/tags/" title="">标签</a><a class="menu-item" href="/about-me/" title="">关于</a><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+            </a></div>
+    </div>
+</header><div class="search-dropdown desktop">
+        <div id="search-dropdown-desktop"></div>
+    </div>
+    <div class="search-dropdown mobile">
+        <div id="search-dropdown-mobile"></div>
+    </div><main class="main">
+                <div class="container"><div class="toc" id="toc-auto">
+            <h2 class="toc-title">目录</h2>
+            <div class="toc-content" id="toc-content-auto"></div>
+        </div><article class="page single"><h1 class="single-title animate__animated animate__flipInX">端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理</h1><div class="post-meta">
+            <div class="post-meta-line"><span class="post-author"><a href="https://www.ithome.me/" title="Author" target="_blank" rel="noopener noreferrer author" class="author"><i class="fas fa-user-circle fa-fw" aria-hidden="true"></i>Simon</a>
+</span>&nbsp;<span class="post-category">收录于 <a href="/categories/ai/"><i class="far fa-folder fa-fw" aria-hidden="true"></i>AI</a></span></div>
+            <div class="post-meta-line"><i class="far fa-calendar-alt fa-fw" aria-hidden="true"></i>&nbsp;<time datetime="2026-11-30">2026-11-30</time>&nbsp;<i class="fas fa-pencil-alt fa-fw" aria-hidden="true"></i>&nbsp;约 2250 字&nbsp;
+                <i class="far fa-clock fa-fw" aria-hidden="true"></i>&nbsp;预计阅读 5 分钟&nbsp;</div>
+        </div><div class="details toc" id="toc-static"  data-kept="true">
+                <div class="details-summary toc-title">
+                    <span>目录</span>
+                    <span><i class="details-icon fas fa-angle-right" aria-hidden="true"></i></span>
+                </div>
+                <div class="details-content toc-content" id="toc-content-static"><nav id="TableOfContents">
+  <ul>
+    <li><a href="#三条路线先对比">三条路线先对比</a></li>
+    <li><a href="#androidplay-asset-delivery-与-ai-packs">Android：Play Asset Delivery 与 AI Packs</a></li>
+    <li><a href="#iosbackground-assets-才是正解">iOS：Background Assets 才是正解</a></li>
+    <li><a href="#自建方案清单--校验--灰度">自建方案：清单 + 校验 + 灰度</a></li>
+    <li><a href="#上线前的检查清单">上线前的检查清单</a></li>
+  </ul>
+</nav></div>
+            </div><div class="content" id="content"><p>模型能跑起来只是及格线。真正上线后，团队很快会撞上第二个问题：<strong>模型怎么送到用户手机上</strong>。</p>
+<p>量化后的 Whisper 小模型仍然有 40-80 MB，一个 7B 端侧 LLM 的 INT4 权重轻松过 3 GB。塞进 APK 会让安装包膨胀、审核变慢；每个版本都随 App 发版更新，等于让模型迭代绑死在双周发版节奏上。这篇把三条主流分发路线讲清楚，并给出一套最小可用的版本治理方案。</p>
+<h2 id="三条路线先对比">三条路线先对比</h2>
+<table>
+	<thead>
+			<tr>
+					<th>路线</th>
+					<th>托管</th>
+					<th>更新粒度</th>
+					<th>适用场景</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>Google Play AI Packs</td>
+					<td>Play 托管，免费</td>
+					<td>跟 App 发布走</td>
+					<td>Android 上架应用，模型 100 MB 以上</td>
+			</tr>
+			<tr>
+					<td>Apple Background Assets</td>
+					<td>Apple 托管或自建</td>
+					<td>独立于 App 版本</td>
+					<td>iOS 16+，需要后台预下载</td>
+			</tr>
+			<tr>
+					<td>自建 CDN + 清单</td>
+					<td>自己的对象存储</td>
+					<td>完全独立，随时灰度</td>
+					<td>不上架商店、多端共用、需要精细灰度</td>
+			</tr>
+	</tbody>
+</table>
+<p>一个重要的否定结论先给出来：<strong>不要再基于 Firebase ML 做模型托管</strong>。Google 已明确 Firebase ML 将于 2027 年 6 月 15 日关停，自定义模型托管迁移到 Cloud Storage，本地推理走 LiteRT（原 TensorFlow Lite）。新项目不要碰这套 API。</p>
+<h2 id="androidplay-asset-delivery-与-ai-packs">Android：Play Asset Delivery 与 AI Packs</h2>
+<p>模型文件按 asset pack 打包，Play 负责托管和增量补丁。先加一个 asset pack 模块：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-kotlin" data-lang="kotlin"><span class="line"><span class="cl"><span class="c1">// whisper_pack/build.gradle.kts
+</span></span></span><span class="line"><span class="cl"><span class="n">plugins</span> <span class="p">{</span> <span class="n">id</span><span class="p">(</span><span class="s2">&#34;com.android.asset-pack&#34;</span><span class="p">)</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="n">assetPack</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="n">packName</span><span class="p">.</span><span class="k">set</span><span class="p">(</span><span class="s2">&#34;whisper_pack&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="n">dynamicDelivery</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="c1">// install-time 随安装下发；fast-follow 装完后后台拉；on-demand 首次使用时拉
+</span></span></span><span class="line"><span class="cl">        <span class="n">deliveryType</span><span class="p">.</span><span class="k">set</span><span class="p">(</span><span class="s2">&#34;on-demand&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>主模块声明依赖和客户端库：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-kotlin" data-lang="kotlin"><span class="line"><span class="cl"><span class="n">android</span> <span class="p">{</span> <span class="n">assetPacks</span> <span class="p">=</span> <span class="n">listOf</span><span class="p">(</span><span class="s2">&#34;:whisper_pack&#34;</span><span class="p">)</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="n">dependencies</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="n">implementation</span><span class="p">(</span><span class="s2">&#34;com.google.android.play:asset-delivery:2.3.0&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>运行时取路径，<strong>每次启动都要重新解析，绝不能把路径写进 SharedPreferences 或数据库</strong>：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span><span class="lnt">7
+</span><span class="lnt">8
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-kotlin" data-lang="kotlin"><span class="line"><span class="cl"><span class="k">val</span> <span class="py">manager</span> <span class="p">=</span> <span class="nc">AssetPackManagerFactory</span><span class="p">.</span><span class="n">getInstance</span><span class="p">(</span><span class="n">context</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="k">val</span> <span class="py">location</span> <span class="p">=</span> <span class="n">manager</span><span class="p">.</span><span class="n">getPackLocation</span><span class="p">(</span><span class="s2">&#34;whisper_pack&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="k">if</span> <span class="p">(</span><span class="n">location</span> <span class="o">!=</span> <span class="k">null</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="k">val</span> <span class="py">modelDir</span> <span class="p">=</span> <span class="n">location</span><span class="p">.</span><span class="n">assetsPath</span><span class="p">()</span>          <span class="c1">// 已有本地副本
+</span></span></span><span class="line"><span class="cl">    <span class="k">val</span> <span class="py">model</span> <span class="p">=</span> <span class="n">File</span><span class="p">(</span><span class="n">modelDir</span><span class="p">,</span> <span class="s2">&#34;whisper-int8.onnx&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span> <span class="k">else</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="n">manager</span><span class="p">.</span><span class="n">fetch</span><span class="p">(</span><span class="n">listOf</span><span class="p">(</span><span class="s2">&#34;whisper_pack&#34;</span><span class="p">))</span>         <span class="c1">// 触发下载，配合监听进度
+</span></span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>Android 上还有一个更贴合模型场景的选择：Play for On-device AI（AI Packs，目前 beta）。它和 asset pack 打包结构一致，额外提供两件东西：一是<strong>按设备分组下发不同变体</strong>（把文件放进带 <code>#group_suffix</code> 的目录，按 SoC、内存档位分组，低端机拿小模型、旗舰机拿大模型），二是 Play 控制台里的模型元数据。on-demand 与 fast-follow 走 <code>com.google.android.play:ai-delivery:0.1.1-alpha01</code>，取包用 <code>AiPackManager.getPackLocation()</code>，拿到的 <code>AiPackLocation.assetsPath()</code> 就是模型根目录。</p>
+<p>alpha 阶段的 API 还会变，建议把它包一层自己的 <code>ModelSource</code> 接口，别让业务代码直接依赖 alpha 类型。</p>
+<h2 id="iosbackground-assets-才是正解">iOS：Background Assets 才是正解</h2>
+<p>先划清边界：On-Demand Resources 是老方案，Apple 官方文档已明确建议迁移到 Background Assets（iOS 16+）。在 Xcode 里加一个 downloader extension target，勾选 managed asset packs（系统自动管下载、更新、压缩），asset pack 的清单用命令行生成模板：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">xcrun ba-package template -o Manifest.json
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>清单里最关键的是 <code>downloadPolicy</code>，取值有三档：<code>essential</code> 随安装下发、<code>prefetch</code> 安装后后台继续、<code>onDemand</code> 只在显式请求时下载。模型通常选 <code>onDemand</code> 或 <code>prefetch</code>。</p>
+<p>App 侧请求并读取模型：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">BackgroundAssets</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">func</span> <span class="nf">prepareModel</span><span class="p">()</span> <span class="n">async</span> <span class="kr">throws</span> <span class="p">-&gt;</span> <span class="n">URL</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">manager</span> <span class="p">=</span> <span class="n">AssetPackManager</span><span class="p">.</span><span class="n">shared</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">pack</span> <span class="p">=</span> <span class="k">try</span> <span class="n">await</span> <span class="n">manager</span><span class="p">.</span><span class="n">assetPack</span><span class="p">(</span><span class="n">withID</span><span class="p">:</span> <span class="s">&#34;whisper-model&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="c1">// requireLatestVersion: true 表示强校验版本，适合推理精度敏感的场景</span>
+</span></span><span class="line"><span class="cl">    <span class="k">try</span> <span class="n">await</span> <span class="n">manager</span><span class="p">.</span><span class="n">ensureLocalAvailability</span><span class="p">(</span><span class="n">of</span><span class="p">:</span> <span class="n">pack</span><span class="p">,</span> <span class="n">requireLatestVersion</span><span class="p">:</span> <span class="kc">true</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">version</span> <span class="p">=</span> <span class="k">try</span> <span class="n">manager</span><span class="p">.</span><span class="n">localVersion</span><span class="p">(</span><span class="n">ofAssetPackWithID</span><span class="p">:</span> <span class="s">&#34;whisper-model&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="bp">print</span><span class="p">(</span><span class="s">&#34;本地模型版本: </span><span class="si">\(</span><span class="n">version</span><span class="si">)</span><span class="s">&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="k">try</span> <span class="n">manager</span><span class="p">.</span><span class="n">url</span><span class="p">(</span><span class="k">for</span><span class="p">:</span> <span class="s">&#34;whisper-int8.mlpackage&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>几个容易踩的点：</p>
+<ul>
+<li>Apple 托管的 asset pack 上限是 200 GB 压缩后体积，普通模型完全够用，但每个 App 版本都要在 App Store Connect 维护。</li>
+<li>手动管理（unmanaged，自建 CDN）要用 <code>AssetPackManifest</code>，iOS 26 起才有这套结构化清单，老系统只能读 JSON 自己解析。</li>
+<li>如果你的模型是 Foundation Models 的自定义 adapter，Apple 文档特别提醒：单个 adapter 通常 160 MB 以上，<strong>必须按基座模型版本重新训练</strong>，版本不匹配会在运行时直接报错。这正是模型版本治理不能省的原因。</li>
+</ul>
+<h2 id="自建方案清单--校验--灰度">自建方案：清单 + 校验 + 灰度</h2>
+<p>不上架商店，或者要一套代码同时服务 Android、iOS、桌面端时，自己发模型更省事。服务端生成清单：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span><span class="lnt">29
+</span><span class="lnt">30
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">hashlib</span><span class="o">,</span> <span class="nn">json</span><span class="o">,</span> <span class="nn">pathlib</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="k">def</span> <span class="nf">sha256_of</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">    <span class="n">h</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">    <span class="k">with</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">&#34;rb&#34;</span><span class="p">)</span> <span class="k">as</span> <span class="n">fp</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">iter</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">fp</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span><span class="p">),</span> <span class="sa">b</span><span class="s2">&#34;&#34;</span><span class="p">):</span>
+</span></span><span class="line"><span class="cl">            <span class="n">h</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="n">h</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="k">def</span> <span class="nf">build_manifest</span><span class="p">(</span><span class="n">model_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">version</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">rollout</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">    <span class="n">root</span> <span class="o">=</span> <span class="n">pathlib</span><span class="o">.</span><span class="n">Path</span><span class="p">(</span><span class="n">model_dir</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="n">files</span> <span class="o">=</span> <span class="p">{}</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">root</span><span class="o">.</span><span class="n">rglob</span><span class="p">(</span><span class="s2">&#34;*&#34;</span><span class="p">)):</span>
+</span></span><span class="line"><span class="cl">        <span class="k">if</span> <span class="ow">not</span> <span class="n">f</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+</span></span><span class="line"><span class="cl">            <span class="k">continue</span>
+</span></span><span class="line"><span class="cl">        <span class="n">rel</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">        <span class="n">files</span><span class="p">[</span><span class="n">rel</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="s2">&#34;size&#34;</span><span class="p">:</span> <span class="n">f</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">            <span class="s2">&#34;sha256&#34;</span><span class="p">:</span> <span class="n">sha256_of</span><span class="p">(</span><span class="n">f</span><span class="p">),</span>
+</span></span><span class="line"><span class="cl">            <span class="s2">&#34;url&#34;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&#34;https://cdn.example.com/models/</span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">rel</span><span class="si">}</span><span class="s2">&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;schema&#34;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;model&#34;</span><span class="p">:</span> <span class="s2">&#34;whisper-int8&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;version&#34;</span><span class="p">:</span> <span class="n">version</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;min_app_version&#34;</span><span class="p">:</span> <span class="s2">&#34;3.2.0&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;rollout&#34;</span><span class="p">:</span> <span class="n">rollout</span><span class="p">,</span>           <span class="c1"># 百分比，先放 10 观察</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;total_bytes&#34;</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">v</span><span class="p">[</span><span class="s2">&#34;size&#34;</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">files</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;files&#34;</span><span class="p">:</span> <span class="n">files</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>客户端要做的四件事，一件都不能少：</p>
+<ol>
+<li><strong>分桶灰度</strong>：<code>hash(device_id + model_name) % 100 &lt; rollout</code> 才升级，同设备结果稳定，不会每次请求来回跳。</li>
+<li><strong>逐文件校验</strong>：下载完比对 <code>sha256</code> 和 <code>size</code>，失败就删临时目录重试，绝不让半个文件进推理流程。</li>
+<li><strong>原子切换</strong>：新版本先解到 <code>models/&lt;name&gt;/&lt;version&gt;.tmp</code>，校验通过再改一个 <code>current</code> 指针文件，进程崩溃也不会留下坏状态。</li>
+<li><strong>保留上一版</strong>：至少留一个旧版本目录，上线后指标异常可以瞬间回滚，不用等用户重新下载。</li>
+</ol>
+<p>清单本身建议用 Ed25519 签名，公钥硬编码在客户端。CDN 被劫持或对象存储误配置时，签名是最后一道防线——模型文件被替换成恶意构造的权重，是能被利用的攻击面。</p>
+<h2 id="上线前的检查清单">上线前的检查清单</h2>
+<ul>
+<li>模型体积按网络条件分档：超过 100 MB 默认只在 Wi-Fi 下下载，并在设置里给出手动触发入口。</li>
+<li>版本绑定：模型版本必须和 App 版本有兼容区间（<code>min_app_version</code>），否则老 App 拉到新模型会直接崩在算子层。</li>
+<li>埋点：下载成功率、校验失败率、首帧推理耗时、回滚次数，四个指标一个都不能缺。</li>
+<li>别把包路径持久化，Play 和 Apple 都会在 App 更新后让旧路径失效。</li>
+<li>托管方案选型以官方推荐为准：Android 优先 Play AI Packs，iOS 优先 Background Assets，两者都在免费托管模型，没必要一上来就自建 CDN。</li>
+</ul>
+<p>模型分发看着是基础设施的小事，实际上决定了模型迭代速度。把它做对，算法同学才能真正做到改完模型当天推给 10% 用户看数据，而不是排队等下一个发版窗口。</p>
+<p>以上 API 与版本信息截至 2026-11-30 核对官方文档，Play for On-device AI 仍处于 beta，接入前请再看一眼最新说明。</p>
+</div><div class="post-footer" id="post-footer">
+    <div class="post-info">
+        <div class="post-info-line">
+            <div class="post-info-mod">
+                <span>更新于 2026-11-30</span>
+            </div></div>
+        <div class="post-info-line">
+            <div class="post-info-md"></div>
+            <div class="post-info-share">
+                <span><a href="javascript:void(0);" title="分享到 Twitter" data-sharer="twitter" data-url="https://www.ithome.me/post/2026/11/30/on-device-model-delivery/" data-title="端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理" data-via="ChenCiki" data-hashtags="端侧AI,模型分发,Play Asset Delivery,Background Assets,模型热更新"><i class="fab fa-twitter fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 Linkedin" data-sharer="linkedin" data-url="https://www.ithome.me/post/2026/11/30/on-device-model-delivery/"><i class="fab fa-linkedin fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 微博" data-sharer="weibo" data-url="https://www.ithome.me/post/2026/11/30/on-device-model-delivery/" data-title="端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理" data-ralateuid="xxx"><i class="fab fa-weibo fa-fw" aria-hidden="true"></i></a></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="post-info-more">
+        <section class="post-tags"><i class="fas fa-tags fa-fw" aria-hidden="true"></i>&nbsp;<a href="/tags/%E7%AB%AF%E4%BE%A7ai/">端侧AI</a>,&nbsp;<a href="/tags/%E6%A8%A1%E5%9E%8B%E5%88%86%E5%8F%91/">模型分发</a>,&nbsp;<a href="/tags/play-asset-delivery/">Play Asset Delivery</a>,&nbsp;<a href="/tags/background-assets/">Background Assets</a>,&nbsp;<a href="/tags/%E6%A8%A1%E5%9E%8B%E7%83%AD%E6%9B%B4%E6%96%B0/">模型热更新</a></section>
+        <section>
+            <span><a href="javascript:void(0);" onclick="window.history.back();">返回</a></span>&nbsp;|&nbsp;<span><a href="/">主页</a></span>
+        </section>
+    </div>
+
+    <div class="post-nav"><a href="/post/2026/10/26/github-trending-weekly/" class="prev" rel="prev" title="GitHub Trending 周报 - 2026-10-26"><i class="fas fa-angle-left fa-fw" aria-hidden="true"></i>GitHub Trending 周报 - 2026-10-26</a></div>
+</div>
+<div id="comments"><div id="gitalk" class="comment"></div><noscript>
+                Please enable JavaScript to view the comments powered by <a href="https://github.com/gitalk/gitalk"></a>Gitalk</a>.
+            </noscript></div></article></div>
+            </main><footer class="footer">
+        <div class="footer-container"><div class="footer-line" itemscope itemtype="http://schema.org/CreativeWork"><i class="far fa-copyright fa-fw" aria-hidden="true"></i><span itemprop="copyrightYear">2011 - 2026</span><span class="author" itemprop="copyrightHolder">&nbsp;<a href="https://www.ithome.me/" target="_blank">Simon Chen</a></span>&nbsp;|&nbsp;<span class="license"><a rel="license external nofollow noopener noreferrer" href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank">CC BY-NC-ND 4.0</a></span></div>
+        </div>
+    </footer></div>
+
+        <div id="fixed-buttons"><a href="#" id="back-to-top" class="fixed-button" title="回到顶部">
+                <i class="fas fa-arrow-up fa-fw" aria-hidden="true"></i>
+            </a><a href="#" id="view-comments" class="fixed-button" title="查看评论">
+                <i class="fas fa-comment fa-fw" aria-hidden="true"></i>
+            </a>
+        </div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/css/lightgallery-bundle.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.css"><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/autocomplete.js@0.38.1/dist/autocomplete.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lunr@2.3.9/lunr.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.stemmer.support.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.zh.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lazysizes@5.3.1/lazysizes.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/lightgallery.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/thumbnail/lg-thumbnail.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/zoom/lg-zoom.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/clipboard@2.0.11/dist/clipboard.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/sharer.js@0.5.1/sharer.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/auto-render.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/mhchem.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.js"></script><script type="text/javascript">window.config={"code":{"copyTitle":"复制到剪贴板","maxShownLines":50},"comment":{"gitalk":{"admin":["cikichen"],"clientID":"be0f52370ed1285b6c7c","clientSecret":"734a7d8d0ded346ca7a3d565d57de3f8eeb2850b","id":"2026-11-30T00:00:00Z","owner":"cikichen","repo":"gitalk","title":"端侧模型分发实战：Play AI Packs、Background Assets 与模型热更新治理"}},"cookieconsent":{"content":{"dismiss":"我知道了","link":"了解更多","message":"本网站使用 Cookies 来改善您的浏览体验."},"enable":true,"palette":{"button":{"background":"#f0f0f0"},"popup":{"background":"#1aa3ff"}},"theme":"edgeless"},"lightgallery":true,"math":{"delimiters":[{"display":true,"left":"$$","right":"$$"},{"display":true,"left":"\\[","right":"\\]"},{"display":true,"left":"\\begin{equation}","right":"\\end{equation}"},{"display":true,"left":"\\begin{equation*}","right":"\\end{equation*}"},{"display":true,"left":"\\begin{align}","right":"\\end{align}"},{"display":true,"left":"\\begin{align*}","right":"\\end{align*}"},{"display":true,"left":"\\begin{alignat}","right":"\\end{alignat}"},{"display":true,"left":"\\begin{alignat*}","right":"\\end{alignat*}"},{"display":true,"left":"\\begin{gather}","right":"\\end{gather}"},{"display":true,"left":"\\begin{CD}","right":"\\end{CD}"},{"display":false,"left":"$","right":"$"},{"display":false,"left":"\\(","right":"\\)"}],"strict":false},"search":{"highlightTag":"em","lunrIndexURL":"/index.json","lunrLanguageCode":"zh","lunrSegmentitURL":"/lib/lunr/lunr.segmentit.js","maxResultLength":10,"noResultsFound":"没有找到结果","snippetLength":50,"type":"lunr"}};</script><script type="text/javascript" src="/js/theme.min.js"></script></body>
+</html>
