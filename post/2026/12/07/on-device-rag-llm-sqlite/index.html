@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noodp" />
+        <title>端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上 - 编程心语</title><meta name="Description" content="从离线建库到端上检索再到本地大模型生成，完整走一遍手机端 RAG：EmbeddingGemma 的 task prompt 与 MRL 截断、sqlite-vector 的 INT8 量化索引、FTS5 混合检索与 RRF 融合，附 Swift 检索代码和内存延迟预算。"><meta property="og:url" content="https://www.ithome.me/post/2026/12/07/on-device-rag-llm-sqlite/">
+	<meta property="og:site_name" content="编程心语">
+	<meta property="og:title" content="端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上">
+	<meta property="og:description" content="从离线建库到端上检索再到本地大模型生成，完整走一遍手机端 RAG：EmbeddingGemma 的 task prompt 与 MRL 截断、sqlite-vector 的 INT8 量化索引、FTS5 混合检索与 RRF 融合，附 Swift 检索代码和内存延迟预算。">
+	<meta property="og:locale" content="zh_CN">
+	<meta property="og:type" content="article">
+		<meta property="article:section" content="posts">
+		<meta property="article:published_time" content="2026-12-07T08:00:00+08:00">
+		<meta property="article:modified_time" content="2026-12-07T08:00:00+08:00">
+		<meta property="article:tag" content="端侧AI">
+		<meta property="article:tag" content="RAG">
+		<meta property="article:tag" content="EmbeddingGemma">
+		<meta property="article:tag" content="SQLite">
+		<meta property="article:tag" content="Ios">
+		<meta property="article:tag" content="向量检索">
+
+	<meta name="twitter:card" content="summary">
+	<meta name="twitter:title" content="端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上">
+	<meta name="twitter:description" content="从离线建库到端上检索再到本地大模型生成，完整走一遍手机端 RAG：EmbeddingGemma 的 task prompt 与 MRL 截断、sqlite-vector 的 INT8 量化索引、FTS5 混合检索与 RRF 融合，附 Swift 检索代码和内存延迟预算。">
+			<meta name="twitter:site" content="@ChenCiki">
+<meta name="application-name" content="编程心语">
+<meta name="apple-mobile-web-app-title" content="编程心语"><meta name="theme-color" content="#ffffff"><meta name="msapplication-TileColor" content="#da532c"><link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5bbad5"><link rel="manifest" href="/site.webmanifest"><link rel="canonical" href="https://www.ithome.me/post/2026/12/07/on-device-rag-llm-sqlite/" /><link rel="prev" href="https://www.ithome.me/post/2026/11/30/github-trending-weekly/" /><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css"><link rel="stylesheet" href="/css/style.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.1.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css"><script type="application/ld+json">
+    {
+        "@context": "http://schema.org",
+        "@type": "BlogPosting",
+        "headline": "端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上",
+        "inLanguage": "zh-CN",
+        "mainEntityOfPage": {
+            "@type": "WebPage",
+            "@id": "https:\/\/www.ithome.me\/post\/2026\/12\/07\/on-device-rag-llm-sqlite\/"
+        },"image": ["https:\/\/www.ithome.me\/cover.png"],"genre": "posts","keywords": "端侧AI, RAG, EmbeddingGemma, SQLite, iOS, 向量检索, Foundation Models","wordcount":  2796 ,
+        "url": "https:\/\/www.ithome.me\/post\/2026\/12\/07\/on-device-rag-llm-sqlite\/","datePublished": "2026-12-07T08:00:00+08:00","dateModified": "2026-12-07T08:00:00+08:00","publisher": {
+            "@type": "Organization",
+            "name": "SimonChen","logo": "https:\/\/www.ithome.me\/logo.png"},"author": {
+                "@type": "Person",
+                "name": "Simon"
+            },"description": "从离线建库到端上检索再到本地大模型生成，完整走一遍手机端 RAG：EmbeddingGemma 的 task prompt 与 MRL 截断、sqlite-vector 的 INT8 量化索引、FTS5 混合检索与 RRF 融合，附 Swift 检索代码和内存延迟预算。"
+    }
+    </script><script async src="https://www.googletagmanager.com/gtag/js?id=G-H1Q5563VR8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-H1Q5563VR8', { 'anonymize_ip': true });
+</script></head>
+    <body data-header-desktop="fixed" data-header-mobile="auto"><script type="text/javascript">(window.localStorage && localStorage.getItem('theme') ? localStorage.getItem('theme') === 'dark' : ('auto' === 'auto' ? window.matchMedia('(prefers-color-scheme: dark)').matches : 'auto' === 'dark')) && document.body.setAttribute('theme', 'dark');</script>
+
+        <div id="mask"></div><div class="wrapper"><header class="desktop" id="header-desktop">
+    <div class="header-wrapper">
+        <div class="header-title">
+            <a href="/" title="编程心语">编程心语</a>
+        </div>
+        <div class="menu">
+            <div class="menu-inner"><a class="menu-item" href="/posts/"> 文章 </a><a class="menu-item" href="/categories/"> 分类 </a><a class="menu-item" href="/tags/"> 标签 </a><a class="menu-item" href="/about-me/"> 关于 </a><span class="menu-item delimiter"></span><span class="menu-item search" id="search-desktop">
+                        <input type="text" placeholder="搜索文章..." id="search-input-desktop">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-desktop" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-desktop" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-desktop">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </span><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                    <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</header><header class="mobile" id="header-mobile">
+    <div class="header-container">
+        <div class="header-wrapper">
+            <div class="header-title">
+                <a href="/" title="编程心语">编程心语</a>
+            </div>
+            <div class="menu-toggle" id="menu-toggle-mobile">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+        <div class="menu" id="menu-mobile"><div class="search-wrapper">
+                    <div class="search mobile" id="search-mobile">
+                        <input type="text" placeholder="搜索文章..." id="search-input-mobile">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-mobile" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-mobile" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-mobile">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </div>
+                    <a href="javascript:void(0);" class="search-cancel" id="search-cancel-mobile">
+                        取消
+                    </a>
+                </div><a class="menu-item" href="/posts/" title="">文章</a><a class="menu-item" href="/categories/" title="">分类</a><a class="menu-item" href="/tags/" title="">标签</a><a class="menu-item" href="/about-me/" title="">关于</a><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+            </a></div>
+    </div>
+</header><div class="search-dropdown desktop">
+        <div id="search-dropdown-desktop"></div>
+    </div>
+    <div class="search-dropdown mobile">
+        <div id="search-dropdown-mobile"></div>
+    </div><main class="main">
+                <div class="container"><div class="toc" id="toc-auto">
+            <h2 class="toc-title">目录</h2>
+            <div class="toc-content" id="toc-content-auto"></div>
+        </div><article class="page single"><h1 class="single-title animate__animated animate__flipInX">端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上</h1><div class="post-meta">
+            <div class="post-meta-line"><span class="post-author"><a href="https://www.ithome.me/" title="Author" target="_blank" rel="noopener noreferrer author" class="author"><i class="fas fa-user-circle fa-fw" aria-hidden="true"></i>Simon</a>
+</span></div>
+            <div class="post-meta-line"><i class="far fa-calendar-alt fa-fw" aria-hidden="true"></i>&nbsp;<time datetime="2026-12-07">2026-12-07</time>&nbsp;<i class="fas fa-pencil-alt fa-fw" aria-hidden="true"></i>&nbsp;约 2796 字&nbsp;
+                <i class="far fa-clock fa-fw" aria-hidden="true"></i>&nbsp;预计阅读 6 分钟&nbsp;</div>
+        </div><div class="details toc" id="toc-static"  data-kept="true">
+                <div class="details-summary toc-title">
+                    <span>目录</span>
+                    <span><i class="details-icon fas fa-angle-right" aria-hidden="true"></i></span>
+                </div>
+                <div class="details-content toc-content" id="toc-content-static"><nav id="TableOfContents">
+  <ul>
+    <li><a href="#一先想清楚端侧-rag-值不值">一、先想清楚端侧 RAG 值不值</a></li>
+    <li><a href="#二链路拆成四段">二、链路拆成四段</a></li>
+    <li><a href="#三选型对比截至-2026-12-验证">三、选型对比（截至 2026-12 验证）</a></li>
+    <li><a href="#四离线建库">四、离线建库</a></li>
+    <li><a href="#五端上检索向量加关键词缺一不可">五、端上检索：向量加关键词，缺一不可</a></li>
+    <li><a href="#六端上生成优先用系统内置模型">六、端上生成：优先用系统内置模型</a></li>
+    <li><a href="#七内存与延迟预算">七、内存与延迟预算</a></li>
+    <li><a href="#八六个坑都是踩出来的">八、六个坑，都是踩出来的</a></li>
+    <li><a href="#九怎么判断它到底行不行">九、怎么判断它到底行不行</a></li>
+  </ul>
+</nav></div>
+            </div><div class="content" id="content"><p>本地 RAG 的文章大多停在&quot;LangChain 加 ChromaDB 跑在笔记本上&quot;。但真正难的是把它塞进手机：没有 Python 运行时、没有几百 MB 的内存余量、App 被杀掉之后索引还得留着。这篇文章走一遍完整链路——离线建库、端上检索、端上生成，每一步都给可运行的代码和真实的体积数字。</p>
+<h2 id="一先想清楚端侧-rag-值不值">一、先想清楚端侧 RAG 值不值</h2>
+<p>三类场景值得：</p>
+<ul>
+<li><strong>隐私硬约束</strong>：病历、合同、聊天记录，数据不能出设备。</li>
+<li><strong>离线可用</strong>：野外、飞机、工厂车间，网络本来就没有。</li>
+<li><strong>成本与延迟</strong>：每次问答都调云端 embedding 加 LLM，一万次对话就是一笔钱；端侧检索的延迟是毫秒级。</li>
+</ul>
+<p>不值得的场景也要说清楚：知识库每天更新、需要跨设备共享、答案质量要求接近 GPT 级别——这些还是走云端。端侧小模型加小 embedding 的上限就在那里。</p>
+<h2 id="二链路拆成四段">二、链路拆成四段</h2>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span><span class="lnt">5
+</span><span class="lnt">6
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-fallback" data-lang="fallback"><span class="line"><span class="cl">[离线，电脑上跑一次]
+</span></span><span class="line"><span class="cl">文档 → 分块 → EmbeddingGemma 编码 → 写 SQLite（向量 + FTS5 全文索引）
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">[端上，每次提问]
+</span></span><span class="line"><span class="cl">问题 → 编码成 256 维向量 → 向量 Top20 + 关键词 Top20 → RRF 融合 → 取 Top3
+</span></span><span class="line"><span class="cl">     → 拼进 prompt → Foundation Models / llama.cpp 生成 → 带引用回答
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>关键设计：<strong>建库在电脑，检索和生成在手机</strong>。手机上只跑一次 query 编码（几十毫秒），不碰建库那几百次编码。</p>
+<h2 id="三选型对比截至-2026-12-验证">三、选型对比（截至 2026-12 验证）</h2>
+<p>向量存储有两条路线，别选错：</p>
+<table>
+	<thead>
+			<tr>
+					<th>方案</th>
+					<th>形态</th>
+					<th>适合</th>
+					<th>注意</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>sqlite-vector (sqliteai)</td>
+					<td>普通表 BLOB 列加扩展函数</td>
+					<td>手机端首选，iOS/Android 都有官方包</td>
+					<td>v1.2.0，Apache 2.0</td>
+			</tr>
+			<tr>
+					<td>sqlite-vec (asg017)</td>
+					<td>vec0 虚拟表</td>
+					<td>桌面/CLI 快速试验</td>
+					<td>稳定版仍是 0.1.x，只有暴力扫描</td>
+			</tr>
+			<tr>
+					<td>ObjectBox / LanceDB</td>
+					<td>独立向量库</td>
+					<td>数据量大、要 ANN 索引</td>
+					<td>多一个依赖，包体变大</td>
+			</tr>
+	</tbody>
+</table>
+<p>我选 <strong>sqlite-vector</strong>：不用建索引（手机上没有几小时给你预处理）、向量直接躺在业务表里、自带 INT8 与 TurboQuant 量化、官方给了 Swift Package。代价是没做 ANN，十万级向量靠 SIMD 暴力扫描扛得住，百万级就要考虑别的。</p>
+<p>Embedding 侧两个选择：</p>
+<ul>
+<li><strong>EmbeddingGemma 300M</strong>：308M 参数，768 维，Matryoshka 可截到 512/256/128，2K 上下文，量化后官方给出低于 200MB 内存。纯文本 RAG 用它。</li>
+<li><strong>EmbeddingGemma 2</strong>：740M 参数，把文本/图像/音频/视频映射到同一个 768 维空间，Apache 2.0。要做&quot;截图和录音也能搜&quot;的多模态库才用它，单文本没必要多付一倍的算力。</li>
+</ul>
+<h2 id="四离线建库">四、离线建库</h2>
+<p>分块策略：中文按 300 到 500 字切，重叠 15%，代码块和表格整体保留不切。每个块前面带上文档标题，这对召回帮助很大——因为文档前缀里本来就允许塞标题。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span><span class="lnt">29
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-python" data-lang="python"><span class="line"><span class="cl"><span class="c1"># build_index.py  在电脑上跑，产出 notes.db 打包进 App</span>
+</span></span><span class="line"><span class="cl"><span class="kn">import</span> <span class="nn">sqlite3</span><span class="o">,</span> <span class="nn">numpy</span> <span class="k">as</span> <span class="nn">np</span>
+</span></span><span class="line"><span class="cl"><span class="kn">from</span> <span class="nn">sentence_transformers</span> <span class="kn">import</span> <span class="n">SentenceTransformer</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="n">model</span> <span class="o">=</span> <span class="n">SentenceTransformer</span><span class="p">(</span><span class="s2">&#34;google/embeddinggemma-300m&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="n">DIM</span> <span class="o">=</span> <span class="mi">256</span>          <span class="c1"># MRL 截断，存储省 3 倍</span>
+</span></span><span class="line"><span class="cl"><span class="n">conn</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="s2">&#34;notes.db&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="n">conn</span><span class="o">.</span><span class="n">executescript</span><span class="p">(</span><span class="s2">&#34;&#34;&#34;
+</span></span></span><span class="line"><span class="cl"><span class="s2">CREATE TABLE chunks(id INTEGER PRIMARY KEY, doc TEXT, title TEXT, text TEXT, embedding BLOB);
+</span></span></span><span class="line"><span class="cl"><span class="s2">CREATE VIRTUAL TABLE chunks_fts USING fts5(text, chunk_id UNINDEXED, tokenize=&#39;trigram&#39;);
+</span></span></span><span class="line"><span class="cl"><span class="s2">&#34;&#34;&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="n">texts</span><span class="p">,</span> <span class="n">metas</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+</span></span><span class="line"><span class="cl"><span class="k">for</span> <span class="n">doc</span> <span class="ow">in</span> <span class="n">load_documents</span><span class="p">():</span>                 <span class="c1"># 自己实现：md / txt / pdf 抽取</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="n">seg</span> <span class="ow">in</span> <span class="n">split_chunks</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">body</span><span class="p">,</span> <span class="mi">400</span><span class="p">,</span> <span class="n">overlap</span><span class="o">=</span><span class="mi">60</span><span class="p">):</span>
+</span></span><span class="line"><span class="cl">        <span class="n">texts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&#34;title: </span><span class="si">{</span><span class="n">doc</span><span class="o">.</span><span class="n">title</span><span class="si">}</span><span class="s2"> | text: </span><span class="si">{</span><span class="n">seg</span><span class="si">}</span><span class="s2">&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="n">metas</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">doc</span><span class="o">.</span><span class="n">path</span><span class="p">,</span> <span class="n">doc</span><span class="o">.</span><span class="n">title</span><span class="p">,</span> <span class="n">seg</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># encode_document 会自动加 &#34;title: none | text: &#34; 前缀；这里自己拼了标题，所以直接用 encode</span>
+</span></span><span class="line"><span class="cl"><span class="n">emb</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">texts</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">normalize_embeddings</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="n">emb</span> <span class="o">=</span> <span class="n">emb</span><span class="p">[:,</span> <span class="p">:</span><span class="n">DIM</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl"><span class="n">emb</span> <span class="o">=</span> <span class="n">emb</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">emb</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>   <span class="c1"># 截断后必须重新归一化</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="k">for</span> <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">seg</span><span class="p">),</span> <span class="n">vec</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">metas</span><span class="p">,</span> <span class="n">emb</span><span class="p">):</span>
+</span></span><span class="line"><span class="cl">    <span class="n">cur</span> <span class="o">=</span> <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">        <span class="s2">&#34;INSERT INTO chunks(doc,title,text,embedding) VALUES(?,?,?,?)&#34;</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">        <span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">seg</span><span class="p">,</span> <span class="n">vec</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span><span class="o">.</span><span class="n">tobytes</span><span class="p">()))</span>
+</span></span><span class="line"><span class="cl">    <span class="n">conn</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">&#34;INSERT INTO chunks_fts(text, chunk_id) VALUES(?,?)&#34;</span><span class="p">,</span> <span class="p">(</span><span class="n">seg</span><span class="p">,</span> <span class="n">cur</span><span class="o">.</span><span class="n">lastrowid</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl"><span class="n">conn</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>建完库，加载扩展做一次量化（在电脑上做，把量化索引一起打进 App）：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-sql" data-lang="sql"><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="n">vector_init</span><span class="p">(</span><span class="s1">&#39;chunks&#39;</span><span class="p">,</span><span class="s1">&#39;embedding&#39;</span><span class="p">,</span><span class="s1">&#39;type=FLOAT32,dimension=256,distance=COSINE,normalized=1&#39;</span><span class="p">);</span><span class="w">
+</span></span></span><span class="line"><span class="cl"><span class="k">SELECT</span><span class="w"> </span><span class="n">vector_quantize</span><span class="p">(</span><span class="s1">&#39;chunks&#39;</span><span class="p">,</span><span class="s1">&#39;embedding&#39;</span><span class="p">,</span><span class="s1">&#39;qtype=INT8&#39;</span><span class="p">);</span><span class="w">
+</span></span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>normalized=1</code> 是个断言：告诉扩展向量都是单位长度，cosine 直接算 1 减点积，少三分之二运算量。向量没归一化却写了这个参数，距离会算错。</p>
+<h2 id="五端上检索向量加关键词缺一不可">五、端上检索：向量加关键词，缺一不可</h2>
+<p>只用向量会踩中文的坑：搜&quot;GPT-5.4 定价&quot;，向量容易把&quot;模型价格&quot;的段落全召回，但真正含型号的那一段可能排在后面。所以加 FTS5 做关键词召回，再用 RRF 融合两路排名。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">SQLite3</span>
+</span></span><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">vector</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">func</span> <span class="nf">search</span><span class="p">(</span><span class="n">db</span><span class="p">:</span> <span class="n">OpaquePointer</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="p">[</span><span class="nb">Float</span><span class="p">],</span> <span class="n">keyword</span><span class="p">:</span> <span class="nb">String</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">Int</span> <span class="p">=</span> <span class="mi">20</span><span class="p">)</span> <span class="p">-&gt;</span> <span class="p">[</span><span class="nb">Int64</span><span class="p">]</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">vecIDs</span><span class="p">:</span> <span class="p">[</span><span class="nb">Int64</span><span class="p">]</span> <span class="p">=</span> <span class="p">[],</span> <span class="n">textIDs</span><span class="p">:</span> <span class="p">[</span><span class="nb">Int64</span><span class="p">]</span> <span class="p">=</span> <span class="p">[]</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">stmt</span><span class="p">:</span> <span class="n">OpaquePointer</span><span class="p">?</span>
+</span></span><span class="line"><span class="cl">    <span class="n">sqlite3_prepare_v2</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="s">&#34;&#34;&#34;
+</span></span></span><span class="line"><span class="cl"><span class="s">        SELECT c.id FROM chunks c
+</span></span></span><span class="line"><span class="cl"><span class="s">        JOIN vector_quantize_scan(&#39;chunks&#39;,&#39;embedding&#39;,?,?) v ON c.rowid = v.rowid
+</span></span></span><span class="line"><span class="cl"><span class="s">        ORDER BY v.distance LIMIT ?
+</span></span></span><span class="line"><span class="cl"><span class="s">        &#34;&#34;&#34;</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">&amp;</span><span class="n">stmt</span><span class="p">,</span> <span class="kc">nil</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="n">query</span><span class="p">.</span><span class="n">withUnsafeBytes</span> <span class="p">{</span> <span class="n">sqlite3_bind_blob</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="nv">$0</span><span class="p">.</span><span class="n">baseAddress</span><span class="p">,</span> <span class="nb">Int32</span><span class="p">(</span><span class="n">query</span><span class="p">.</span><span class="bp">count</span> <span class="o">*</span> <span class="mi">4</span><span class="p">),</span> <span class="kc">nil</span><span class="p">)</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="n">sqlite3_bind_int</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="nb">Int32</span><span class="p">(</span><span class="n">k</span><span class="p">));</span> <span class="n">sqlite3_bind_int</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="nb">Int32</span><span class="p">(</span><span class="n">k</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl">    <span class="k">while</span> <span class="n">sqlite3_step</span><span class="p">(</span><span class="n">stmt</span><span class="p">)</span> <span class="p">==</span> <span class="n">SQLITE_ROW</span> <span class="p">{</span> <span class="n">vecIDs</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">sqlite3_column_int64</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="n">sqlite3_finalize</span><span class="p">(</span><span class="n">stmt</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="n">sqlite3_prepare_v2</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="s">&#34;SELECT chunk_id FROM chunks_fts WHERE chunks_fts MATCH ? LIMIT ?&#34;</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="p">&amp;</span><span class="n">stmt</span><span class="p">,</span> <span class="kc">nil</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="n">sqlite3_bind_text</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">keyword</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="kc">nil</span><span class="p">);</span> <span class="n">sqlite3_bind_int</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="nb">Int32</span><span class="p">(</span><span class="n">k</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl">    <span class="k">while</span> <span class="n">sqlite3_step</span><span class="p">(</span><span class="n">stmt</span><span class="p">)</span> <span class="p">==</span> <span class="n">SQLITE_ROW</span> <span class="p">{</span> <span class="n">textIDs</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">sqlite3_column_int64</span><span class="p">(</span><span class="n">stmt</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="n">sqlite3_finalize</span><span class="p">(</span><span class="n">stmt</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="c1">// RRF：两个排名表的倒数融合，k=60 是经验值</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">score</span><span class="p">:</span> <span class="p">[</span><span class="nb">Int64</span><span class="p">:</span> <span class="nb">Double</span><span class="p">]</span> <span class="p">=</span> <span class="p">[:]</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="p">(</span><span class="n">rank</span><span class="p">,</span> <span class="n">id</span><span class="p">)</span> <span class="k">in</span> <span class="n">vecIDs</span><span class="p">.</span><span class="n">enumerated</span><span class="p">()</span>  <span class="p">{</span> <span class="n">score</span><span class="p">[</span><span class="n">id</span><span class="p">,</span> <span class="k">default</span><span class="p">:</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="nb">Double</span><span class="p">(</span><span class="mi">60</span> <span class="o">+</span> <span class="n">rank</span><span class="p">)</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="k">for</span> <span class="p">(</span><span class="n">rank</span><span class="p">,</span> <span class="n">id</span><span class="p">)</span> <span class="k">in</span> <span class="n">textIDs</span><span class="p">.</span><span class="n">enumerated</span><span class="p">()</span> <span class="p">{</span> <span class="n">score</span><span class="p">[</span><span class="n">id</span><span class="p">,</span> <span class="k">default</span><span class="p">:</span> <span class="mi">0</span><span class="p">]</span> <span class="o">+=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="nb">Double</span><span class="p">(</span><span class="mi">60</span> <span class="o">+</span> <span class="n">rank</span><span class="p">)</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="n">score</span><span class="p">.</span><span class="bp">sorted</span> <span class="p">{</span> <span class="nv">$0</span><span class="p">.</span><span class="n">value</span> <span class="o">&gt;</span> <span class="nv">$1</span><span class="p">.</span><span class="n">value</span> <span class="p">}.</span><span class="kr">prefix</span><span class="p">(</span><span class="mi">3</span><span class="p">).</span><span class="bp">map</span><span class="p">(</span><span class="err">\</span><span class="p">.</span><span class="n">key</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>几百行 Swift 里最值钱的就是这三行 RRF。两路各取 20 条融合出 3 条，实测比单独向量召回的命中率高得多，尤其是型号、人名、报错码这类精确串。</p>
+<h2 id="六端上生成优先用系统内置模型">六、端上生成：优先用系统内置模型</h2>
+<p>iOS 26 起，支持 Apple Intelligence 的设备自带 <code>FoundationModels</code> 框架，模型零下载、零内存占用，这是端侧 RAG 最省事的生成端。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">FoundationModels</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">model</span> <span class="p">=</span> <span class="n">SystemLanguageModel</span><span class="p">.</span><span class="k">default</span>
+</span></span><span class="line"><span class="cl"><span class="k">guard</span> <span class="n">model</span><span class="p">.</span><span class="n">isAvailable</span> <span class="k">else</span> <span class="p">{</span> <span class="k">return</span> <span class="n">fallbackUI</span><span class="p">()</span> <span class="p">}</span>   <span class="c1">// 设备不支持或模型未就绪</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">session</span> <span class="p">=</span> <span class="n">LanguageModelSession</span><span class="p">(</span><span class="n">instructions</span><span class="p">:</span> <span class="s">&#34;&#34;&#34;
+</span></span></span><span class="line"><span class="cl"><span class="s">你只能依据给出的片段回答，片段里没有的信息就直说不知道。
+</span></span></span><span class="line"><span class="cl"><span class="s">每条结论后用 [1]、[2] 标出依据的片段编号。
+</span></span></span><span class="line"><span class="cl"><span class="s">&#34;&#34;&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl"><span class="c1">// 按运行时 token 上限分配上下文预算，别把窗口喂爆</span>
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">budget</span> <span class="p">=</span> <span class="n">model</span><span class="p">.</span><span class="n">contextSize</span>
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">context</span> <span class="p">=</span> <span class="n">pickChunks</span><span class="p">(</span><span class="n">top3</span><span class="p">,</span> <span class="n">maxTokens</span><span class="p">:</span> <span class="nb">Int</span><span class="p">(</span><span class="nb">Double</span><span class="p">(</span><span class="n">budget</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.6</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">prompt</span> <span class="p">=</span> <span class="s">&#34;片段：</span><span class="se">\n</span><span class="si">\(</span><span class="n">context</span><span class="si">)</span><span class="se">\n\n</span><span class="s">问题：</span><span class="si">\(</span><span class="n">question</span><span class="si">)</span><span class="s">&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">response</span> <span class="p">=</span> <span class="k">try</span> <span class="n">await</span> <span class="n">session</span><span class="p">.</span><span class="n">respond</span><span class="p">(</span><span class="n">to</span><span class="p">:</span> <span class="n">prompt</span><span class="p">)</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>contextSize</code> 是运行时属性，不同系统版本不一样，写死数字迟早会 <code>exceededContextWindowSize</code>。需要多轮追问、让模型自己决定再检索一次，就把检索包成 <code>Tool</code> 交给会话，但单轮问答用不上。</p>
+<p>不支持 Apple Intelligence 的设备（或 Android），退回 llama.cpp 跑 Qwen3 0.6B：Q4_K_M 的 GGUF 约 0.48GB，ExecuTorch 官方示例里 8da4w 量化内存约 827MB、解码 17 token/s（桌面 x86 数据，手机上要打折）。</p>
+<h2 id="七内存与延迟预算">七、内存与延迟预算</h2>
+<p>10 万条块、256 维，算一下存储：</p>
+<ul>
+<li>float32：10 万 × 256 × 4 字节 ≈ 97.7MB</li>
+<li>INT8 量化：约 24.4MB，扫描时按需流式读，官方默认只占 30MB 内存</li>
+</ul>
+<p>官方在 Apple M5 Pro 上测的百万级 768 维 INT8 索引是 740MB、37.6ms 一次查询、Recall@20 99.5%；流式模式只占 30MB 内存、114ms。手机性能大概打三到五折，十万级库基本是十几毫秒，完全够用。</p>
+<h2 id="八六个坑都是踩出来的">八、六个坑，都是踩出来的</h2>
+<ol>
+<li><strong>cosine 别用 UINT8</strong>。官方基准里同样体积，UINT8 的 cosine 召回只有 33.8%，INT8 是 99.5%。不写 <code>qtype</code> 时扩展会按数据自动选，遇到 cosine 一定要显式写 <code>qtype=INT8</code>。</li>
+<li><strong>MRL 截断后必须重新归一化</strong>。768 截成 256 之后向量不再是单位长度，直接算 cosine 排序会乱。</li>
+<li><strong>query 和 document 前缀要成对</strong>。查询用 <code>task: search result | query:</code>，文档用 <code>title: xxx | text:</code>，只用一边等于让模型在错误的分布里算相似度。</li>
+<li><strong>EmbeddingGemma 的激活不支持 fp16</strong>。官方模型卡写明要用 float32 或 bfloat16，量化权重走 QAT 版本，别自己随手 cast 成 fp16。</li>
+<li><strong>中文 FTS5 默认不分词</strong>。用 <code>tokenize='trigram'</code>，否则整句被当成一个 token，关键词检索等于失效。</li>
+<li><strong>iOS 上系统 SQLite 默认不给加载动态扩展</strong>。按 sqlite-extensions-guide 的步骤静态链接扩展，或者换 GRDB / SQLite.swift 自带构建，直接 <code>dlopen</code> App 包里的 dylib 会被签名拦下。</li>
+</ol>
+<h2 id="九怎么判断它到底行不行">九、怎么判断它到底行不行</h2>
+<p>别凭感觉。手写 50 条真实问题，每条标注应该命中的块，算两个数：</p>
+<ul>
+<li><strong>Recall@3</strong>：正确块有没有进前三。低于 80% 就回去调分块大小和前缀。</li>
+<li><strong>有据回答率</strong>：抽 30 条回答人工看，答案是否只用了检索到的内容。模型编造是端侧小模型最大的问题，instructions 里的约束必须写死。</li>
+</ul>
+<p>这两个数稳定了，再谈上线。端侧 RAG 不是把模型塞进手机就完事，检索质量决定上限，生成模型只决定下限。</p>
+</div><div class="post-footer" id="post-footer">
+    <div class="post-info">
+        <div class="post-info-line">
+            <div class="post-info-mod">
+                <span>更新于 2026-12-07</span>
+            </div></div>
+        <div class="post-info-line">
+            <div class="post-info-md"></div>
+            <div class="post-info-share">
+                <span><a href="javascript:void(0);" title="分享到 Twitter" data-sharer="twitter" data-url="https://www.ithome.me/post/2026/12/07/on-device-rag-llm-sqlite/" data-title="端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上" data-via="ChenCiki" data-hashtags="端侧AI,RAG,EmbeddingGemma,SQLite,iOS,向量检索,Foundation Models"><i class="fab fa-twitter fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 Linkedin" data-sharer="linkedin" data-url="https://www.ithome.me/post/2026/12/07/on-device-rag-llm-sqlite/"><i class="fab fa-linkedin fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 微博" data-sharer="weibo" data-url="https://www.ithome.me/post/2026/12/07/on-device-rag-llm-sqlite/" data-title="端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上" data-ralateuid="xxx"><i class="fab fa-weibo fa-fw" aria-hidden="true"></i></a></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="post-info-more">
+        <section class="post-tags"><i class="fas fa-tags fa-fw" aria-hidden="true"></i>&nbsp;<a href="/tags/%E7%AB%AF%E4%BE%A7ai/">端侧AI</a>,&nbsp;<a href="/tags/rag/">RAG</a>,&nbsp;<a href="/tags/embeddinggemma/">EmbeddingGemma</a>,&nbsp;<a href="/tags/sqlite/">SQLite</a>,&nbsp;<a href="/tags/ios/">Ios</a>,&nbsp;<a href="/tags/%E5%90%91%E9%87%8F%E6%A3%80%E7%B4%A2/">向量检索</a>,&nbsp;<a href="/tags/foundation-models/">Foundation Models</a></section>
+        <section>
+            <span><a href="javascript:void(0);" onclick="window.history.back();">返回</a></span>&nbsp;|&nbsp;<span><a href="/">主页</a></span>
+        </section>
+    </div>
+
+    <div class="post-nav"><a href="/post/2026/11/30/github-trending-weekly/" class="prev" rel="prev" title="GitHub Trending 周报 - 2026-11-30"><i class="fas fa-angle-left fa-fw" aria-hidden="true"></i>GitHub Trending 周报 - 2026-11-30</a></div>
+</div>
+<div id="comments"><div id="gitalk" class="comment"></div><noscript>
+                Please enable JavaScript to view the comments powered by <a href="https://github.com/gitalk/gitalk"></a>Gitalk</a>.
+            </noscript></div></article></div>
+            </main><footer class="footer">
+        <div class="footer-container"><div class="footer-line" itemscope itemtype="http://schema.org/CreativeWork"><i class="far fa-copyright fa-fw" aria-hidden="true"></i><span itemprop="copyrightYear">2011 - 2026</span><span class="author" itemprop="copyrightHolder">&nbsp;<a href="https://www.ithome.me/" target="_blank">Simon Chen</a></span>&nbsp;|&nbsp;<span class="license"><a rel="license external nofollow noopener noreferrer" href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank">CC BY-NC-ND 4.0</a></span></div>
+        </div>
+    </footer></div>
+
+        <div id="fixed-buttons"><a href="#" id="back-to-top" class="fixed-button" title="回到顶部">
+                <i class="fas fa-arrow-up fa-fw" aria-hidden="true"></i>
+            </a><a href="#" id="view-comments" class="fixed-button" title="查看评论">
+                <i class="fas fa-comment fa-fw" aria-hidden="true"></i>
+            </a>
+        </div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/css/lightgallery-bundle.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.css"><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/autocomplete.js@0.38.1/dist/autocomplete.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lunr@2.3.9/lunr.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.stemmer.support.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.zh.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lazysizes@5.3.1/lazysizes.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/lightgallery.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/thumbnail/lg-thumbnail.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/zoom/lg-zoom.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/clipboard@2.0.11/dist/clipboard.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/sharer.js@0.5.1/sharer.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/auto-render.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/mhchem.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.js"></script><script type="text/javascript">window.config={"code":{"copyTitle":"复制到剪贴板","maxShownLines":50},"comment":{"gitalk":{"admin":["cikichen"],"clientID":"be0f52370ed1285b6c7c","clientSecret":"734a7d8d0ded346ca7a3d565d57de3f8eeb2850b","id":"2026-12-07T00:00:00Z","owner":"cikichen","repo":"gitalk","title":"端侧 RAG 全链路实战：EmbeddingGemma 加 SQLite 向量检索跑在手机上"}},"cookieconsent":{"content":{"dismiss":"我知道了","link":"了解更多","message":"本网站使用 Cookies 来改善您的浏览体验."},"enable":true,"palette":{"button":{"background":"#f0f0f0"},"popup":{"background":"#1aa3ff"}},"theme":"edgeless"},"lightgallery":true,"math":{"delimiters":[{"display":true,"left":"$$","right":"$$"},{"display":true,"left":"\\[","right":"\\]"},{"display":true,"left":"\\begin{equation}","right":"\\end{equation}"},{"display":true,"left":"\\begin{equation*}","right":"\\end{equation*}"},{"display":true,"left":"\\begin{align}","right":"\\end{align}"},{"display":true,"left":"\\begin{align*}","right":"\\end{align*}"},{"display":true,"left":"\\begin{alignat}","right":"\\end{alignat}"},{"display":true,"left":"\\begin{alignat*}","right":"\\end{alignat*}"},{"display":true,"left":"\\begin{gather}","right":"\\end{gather}"},{"display":true,"left":"\\begin{CD}","right":"\\end{CD}"},{"display":false,"left":"$","right":"$"},{"display":false,"left":"\\(","right":"\\)"}],"strict":false},"search":{"highlightTag":"em","lunrIndexURL":"/index.json","lunrLanguageCode":"zh","lunrSegmentitURL":"/lib/lunr/lunr.segmentit.js","maxResultLength":10,"noResultsFound":"没有找到结果","snippetLength":50,"type":"lunr"}};</script><script type="text/javascript" src="/js/theme.min.js"></script></body>
+</html>
