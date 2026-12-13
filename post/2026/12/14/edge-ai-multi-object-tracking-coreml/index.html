@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noodp" />
+        <title>端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪 - 编程心语</title><meta name="Description" content="检测器只回答这一帧有什么，跟踪器才回答这是同一个谁。用 YOLO26 NMS-free Core ML 导出加纯 Swift ByteTrack，在 iPhone 上做端侧多目标跟踪，含两阶段关联代码、调参和 ID 跳变踩坑。"><meta property="og:url" content="https://www.ithome.me/post/2026/12/14/edge-ai-multi-object-tracking-coreml/">
+	<meta property="og:site_name" content="编程心语">
+	<meta property="og:title" content="端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪">
+	<meta property="og:description" content="检测器只回答这一帧有什么，跟踪器才回答这是同一个谁。用 YOLO26 NMS-free Core ML 导出加纯 Swift ByteTrack，在 iPhone 上做端侧多目标跟踪，含两阶段关联代码、调参和 ID 跳变踩坑。">
+	<meta property="og:locale" content="zh_CN">
+	<meta property="og:type" content="article">
+		<meta property="article:section" content="posts">
+		<meta property="article:published_time" content="2026-12-14T08:00:00+08:00">
+		<meta property="article:modified_time" content="2026-12-14T03:04:13+08:00">
+		<meta property="article:tag" content="端侧AI">
+		<meta property="article:tag" content="多目标跟踪">
+		<meta property="article:tag" content="ByteTrack">
+		<meta property="article:tag" content="CoreML">
+		<meta property="article:tag" content="YOLO26">
+		<meta property="article:tag" content="Swift">
+
+	<meta name="twitter:card" content="summary">
+	<meta name="twitter:title" content="端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪">
+	<meta name="twitter:description" content="检测器只回答这一帧有什么，跟踪器才回答这是同一个谁。用 YOLO26 NMS-free Core ML 导出加纯 Swift ByteTrack，在 iPhone 上做端侧多目标跟踪，含两阶段关联代码、调参和 ID 跳变踩坑。">
+			<meta name="twitter:site" content="@ChenCiki">
+<meta name="application-name" content="编程心语">
+<meta name="apple-mobile-web-app-title" content="编程心语"><meta name="theme-color" content="#ffffff"><meta name="msapplication-TileColor" content="#da532c"><link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5bbad5"><link rel="manifest" href="/site.webmanifest"><link rel="canonical" href="https://www.ithome.me/post/2026/12/14/edge-ai-multi-object-tracking-coreml/" /><link rel="prev" href="https://www.ithome.me/post/2026/12/07/github-trending-weekly/" /><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css"><link rel="stylesheet" href="/css/style.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.1.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css"><script type="application/ld+json">
+    {
+        "@context": "http://schema.org",
+        "@type": "BlogPosting",
+        "headline": "端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪",
+        "inLanguage": "zh-CN",
+        "mainEntityOfPage": {
+            "@type": "WebPage",
+            "@id": "https:\/\/www.ithome.me\/post\/2026\/12\/14\/edge-ai-multi-object-tracking-coreml\/"
+        },"image": ["https:\/\/www.ithome.me\/cover.png"],"genre": "posts","keywords": "端侧AI, 多目标跟踪, ByteTrack, CoreML, YOLO26, Swift","wordcount":  3950 ,
+        "url": "https:\/\/www.ithome.me\/post\/2026\/12\/14\/edge-ai-multi-object-tracking-coreml\/","datePublished": "2026-12-14T08:00:00+08:00","dateModified": "2026-12-14T03:04:13+08:00","publisher": {
+            "@type": "Organization",
+            "name": "SimonChen","logo": "https:\/\/www.ithome.me\/logo.png"},"author": {
+                "@type": "Person",
+                "name": "Simon"
+            },"description": "检测器只回答这一帧有什么，跟踪器才回答这是同一个谁。用 YOLO26 NMS-free Core ML 导出加纯 Swift ByteTrack，在 iPhone 上做端侧多目标跟踪，含两阶段关联代码、调参和 ID 跳变踩坑。"
+    }
+    </script><script async src="https://www.googletagmanager.com/gtag/js?id=G-H1Q5563VR8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-H1Q5563VR8', { 'anonymize_ip': true });
+</script></head>
+    <body data-header-desktop="fixed" data-header-mobile="auto"><script type="text/javascript">(window.localStorage && localStorage.getItem('theme') ? localStorage.getItem('theme') === 'dark' : ('auto' === 'auto' ? window.matchMedia('(prefers-color-scheme: dark)').matches : 'auto' === 'dark')) && document.body.setAttribute('theme', 'dark');</script>
+
+        <div id="mask"></div><div class="wrapper"><header class="desktop" id="header-desktop">
+    <div class="header-wrapper">
+        <div class="header-title">
+            <a href="/" title="编程心语">编程心语</a>
+        </div>
+        <div class="menu">
+            <div class="menu-inner"><a class="menu-item" href="/posts/"> 文章 </a><a class="menu-item" href="/categories/"> 分类 </a><a class="menu-item" href="/tags/"> 标签 </a><a class="menu-item" href="/about-me/"> 关于 </a><span class="menu-item delimiter"></span><span class="menu-item search" id="search-desktop">
+                        <input type="text" placeholder="搜索文章..." id="search-input-desktop">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-desktop" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-desktop" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-desktop">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </span><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                    <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</header><header class="mobile" id="header-mobile">
+    <div class="header-container">
+        <div class="header-wrapper">
+            <div class="header-title">
+                <a href="/" title="编程心语">编程心语</a>
+            </div>
+            <div class="menu-toggle" id="menu-toggle-mobile">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+        <div class="menu" id="menu-mobile"><div class="search-wrapper">
+                    <div class="search mobile" id="search-mobile">
+                        <input type="text" placeholder="搜索文章..." id="search-input-mobile">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-mobile" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-mobile" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-mobile">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </div>
+                    <a href="javascript:void(0);" class="search-cancel" id="search-cancel-mobile">
+                        取消
+                    </a>
+                </div><a class="menu-item" href="/posts/" title="">文章</a><a class="menu-item" href="/categories/" title="">分类</a><a class="menu-item" href="/tags/" title="">标签</a><a class="menu-item" href="/about-me/" title="">关于</a><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+            </a></div>
+    </div>
+</header><div class="search-dropdown desktop">
+        <div id="search-dropdown-desktop"></div>
+    </div>
+    <div class="search-dropdown mobile">
+        <div id="search-dropdown-mobile"></div>
+    </div><main class="main">
+                <div class="container"><div class="toc" id="toc-auto">
+            <h2 class="toc-title">目录</h2>
+            <div class="toc-content" id="toc-content-auto"></div>
+        </div><article class="page single"><h1 class="single-title animate__animated animate__flipInX">端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪</h1><div class="post-meta">
+            <div class="post-meta-line"><span class="post-author"><a href="https://www.ithome.me/" title="Author" target="_blank" rel="noopener noreferrer author" class="author"><i class="fas fa-user-circle fa-fw" aria-hidden="true"></i>Simon</a>
+</span>&nbsp;<span class="post-category">收录于 <a href="/categories/ai/"><i class="far fa-folder fa-fw" aria-hidden="true"></i>Ai</a></span></div>
+            <div class="post-meta-line"><i class="far fa-calendar-alt fa-fw" aria-hidden="true"></i>&nbsp;<time datetime="2026-12-14">2026-12-14</time>&nbsp;<i class="fas fa-pencil-alt fa-fw" aria-hidden="true"></i>&nbsp;约 3950 字&nbsp;
+                <i class="far fa-clock fa-fw" aria-hidden="true"></i>&nbsp;预计阅读 8 分钟&nbsp;</div>
+        </div><div class="details toc" id="toc-static"  data-kept="true">
+                <div class="details-summary toc-title">
+                    <span>目录</span>
+                    <span><i class="details-icon fas fa-angle-right" aria-hidden="true"></i></span>
+                </div>
+                <div class="details-content toc-content" id="toc-content-static"><nav id="TableOfContents">
+  <ul>
+    <li><a href="#检测器缺的那一半">检测器缺的那一半</a></li>
+    <li><a href="#三条路线先选型再写码">三条路线，先选型再写码</a></li>
+    <li><a href="#第一步把检测模型导成-nms-free-core-ml">第一步：把检测模型导成 NMS-free Core ML</a></li>
+    <li><a href="#第二步swift-侧的跟踪器">第二步：Swift 侧的跟踪器</a></li>
+    <li><a href="#第三步接上-core-ml-输出">第三步：接上 Core ML 输出</a></li>
+    <li><a href="#调参与验收">调参与验收</a></li>
+    <li><a href="#收尾什么时候该上外观特征">收尾：什么时候该上外观特征</a></li>
+  </ul>
+</nav></div>
+            </div><div class="content" id="content"><h2 id="检测器缺的那一半">检测器缺的那一半</h2>
+<p>上一批文章里我们做过姿态估计、人脸识别、实例分割，都是单帧任务：给一张图，输出这一帧有什么。但真实产品很少只处理一帧。摄像头是连续流的，一旦目标动起来，检测结果就会露出一个致命缺陷——<strong>检测器没有身份概念</strong>。</p>
+<p>第 1 帧里有 3 个人，第 2 帧里有 3 个人。哪个人是哪个人？检测器不知道。它每帧都在做独立推断，输出一堆无名的框。你想统计过店人数、想给每只鸟挂一个追踪轨迹、想算一个人停留了多久，全都做不了。</p>
+<p>补上这半边的东西叫多目标跟踪（MOT）。它的输入是每帧的检测框，输出是带 <code>track_id</code> 的框。有意思的是，跟踪<strong>不跑在模型里</strong>——它是检测之后的纯算法状态机，没有神经网络，不吃 NPU，几毫秒的事。这也是很多端侧项目最容易做错的地方：以为要再训一个模型。</p>
+<h2 id="三条路线先选型再写码">三条路线，先选型再写码</h2>
+<p>截至 2026-12 验证，端侧做 MOT 有成熟度差别很大的三条路：</p>
+<ul>
+<li><strong>Ultralytics 内置 tracker</strong>：一行 <code>model.track()</code> 就有 ID。从 <code>ultralytics</code> 8.4.231（2026-12-08）起，默认跟踪器换成了 Ultralytics Tracker，它直接复用 YOLO 检测头里的特征做外观匹配，不需要额外的 ReID 网络。ByteTrack 和 BoT-SORT 仍然保留，用 <code>tracker=&quot;bytetrack.yaml&quot;</code> 切换。适合 Python 侧验证算法、离线跑视频。</li>
+<li><strong>BoxMOT</strong>：v26.0.0（2026-10-27）支持把 ReID 编码器原生导出成 Core ML FP16（coremltools 9.0），也能导 ONNX / TFLite / TensorRT。适合要评测九种跟踪器、要 ReID 的服务器和边缘盒子场景。注意 ONNX Runtime 没有 MPS provider，想在 Apple GPU 上跑必须走 Core ML 导出，别指望 <code>device=&quot;mps&quot;</code> 能救 ONNX。</li>
+<li><strong>纯 Swift 自实现</strong>：Apple 没有开箱的多目标跟踪 API——Vision 的 <code>VNTrackObjectRequest</code> 是一次只跟一个目标的序列请求，做 N 个目标要 N 个 request，还得每十帧重新提名，工程上够用但很别扭。真正好用的是把 ByteTrack 移植到 Swift，纯 CPU 跑。<code>john-rocky/CoreML-Models</code>（1905 star，2026-11 仍在更新）里有一份 MIT 的纯 Swift ByteTrack，8 维 Kalman 加两阶段 IoU 关联，直接架在任意检测流上。</li>
+</ul>
+<p>本文走第三条路，因为它是唯一能塞进 iOS App、不拖 Python 运行时的方案。算法本身和 BoxMOT 里的 ByteTrack 是同一篇论文（ECCV 2022）。</p>
+<h2 id="第一步把检测模型导成-nms-free-core-ml">第一步：把检测模型导成 NMS-free Core ML</h2>
+<p>YOLO26 有个对端侧特别友好的设计：它同时训练一对多和一对一两个头，用 <code>nms=False</code> 导出时只留一对一端，输出直接是成品框，<strong>模型里没有 NMS 后处理</strong>。省掉的是端侧最讨厌的那类非张量算子。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-bash" data-lang="bash"><span class="line"><span class="cl">pip install <span class="s2">&#34;ultralytics[export-coreml]&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1"># 关键：nms=False 走 NMS-free 一对一输出</span>
+</span></span><span class="line"><span class="cl">yolo <span class="nb">export</span> <span class="nv">model</span><span class="o">=</span>yolo26n.pt <span class="nv">format</span><span class="o">=</span>coreml <span class="nv">nms</span><span class="o">=</span>False <span class="nv">quantize</span><span class="o">=</span><span class="m">16</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>官方数据：YOLO26n 导出 Core ML 后 FP32 是 9.9 MB，FP16 是 5.1 MB，INT8 是 2.7 MB。Ultralytics 自家 iOS SDK 用的就是 <code>quantize=8 nms=False</code> 这套组合。</p>
+<p>输出形状变了，这是最容易接错的地方：</p>
+<ul>
+<li><code>nms=False</code> → <code>(1, 1000, 6)</code>，每行 <code>[x1, y1, x2, y2, score, class_id]</code>，坐标是<strong>输入像素</strong>，自己按 score 过滤即可，不要再过一遍 IoU 抑制。</li>
+<li><code>nms=True</code> → 也是 <code>(1, 1000, 6)</code>，但 NMS 被编进了 Core ML pipeline，返回的是归一化坐标，且有个坑：即使 <code>max_det=2</code> 也可能返回五个框，检测上限在 pipeline 里不生效。</li>
+<li>默认 <code>nms=None</code> → <code>(1, 84, 8400)</code> 原始一对多输出，得自己在 Swift 里写 NMS。别选这个。</li>
+</ul>
+<p>另外提一句，Apple 在 iOS 27 一代引入了 Core AI 框架和 <code>.aimodel</code> 格式，Ultralytics 用 <code>format=&quot;coreai&quot;</code> 导出；但 Core ML 仍是 iOS SDK 的默认格式，老系统也靠它兜底，现在没有迁移的必要。</p>
+<h2 id="第二步swift-侧的跟踪器">第二步：Swift 侧的跟踪器</h2>
+<p>核心认知：跟踪器不碰像素，它只在框上做两件事——<strong>预测下一帧在哪</strong>，<strong>把本帧的框派给已有轨迹</strong>。</p>
+<p>预测用匀速模型：目标这一帧的位置等于上一帧位置加这个目标的速度估计。这一步的意义在相机运动时会立刻体现：手机一平移，上一帧的框和本帧的框 IoU 接近 0，拿旧框去匹配必崩；拿预测框去匹配才可能对上。</p>
+<p>匹配分两阶段，这是 ByteTrack 的立身之本。第一阶段只信高分框（score 大于 0.5），把它们和所有存活轨迹（含刚丢失的）配对。第二阶段拿低分框（0.1 到 0.5）只去补救第一阶段没配上的丢失轨迹。为什么值得？一个人被柱子挡了一半，检测置信度会掉到 0.3，但如果直接丢弃低分框，轨迹就断了，人走出来时会分到一个新 ID，人数统计就多算一个人。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">  1
+</span><span class="lnt">  2
+</span><span class="lnt">  3
+</span><span class="lnt">  4
+</span><span class="lnt">  5
+</span><span class="lnt">  6
+</span><span class="lnt">  7
+</span><span class="lnt">  8
+</span><span class="lnt">  9
+</span><span class="lnt"> 10
+</span><span class="lnt"> 11
+</span><span class="lnt"> 12
+</span><span class="lnt"> 13
+</span><span class="lnt"> 14
+</span><span class="lnt"> 15
+</span><span class="lnt"> 16
+</span><span class="lnt"> 17
+</span><span class="lnt"> 18
+</span><span class="lnt"> 19
+</span><span class="lnt"> 20
+</span><span class="lnt"> 21
+</span><span class="lnt"> 22
+</span><span class="lnt"> 23
+</span><span class="lnt"> 24
+</span><span class="lnt"> 25
+</span><span class="lnt"> 26
+</span><span class="lnt"> 27
+</span><span class="lnt"> 28
+</span><span class="lnt"> 29
+</span><span class="lnt"> 30
+</span><span class="lnt"> 31
+</span><span class="lnt"> 32
+</span><span class="lnt"> 33
+</span><span class="lnt"> 34
+</span><span class="lnt"> 35
+</span><span class="lnt"> 36
+</span><span class="lnt"> 37
+</span><span class="lnt"> 38
+</span><span class="lnt"> 39
+</span><span class="lnt"> 40
+</span><span class="lnt"> 41
+</span><span class="lnt"> 42
+</span><span class="lnt"> 43
+</span><span class="lnt"> 44
+</span><span class="lnt"> 45
+</span><span class="lnt"> 46
+</span><span class="lnt"> 47
+</span><span class="lnt"> 48
+</span><span class="lnt"> 49
+</span><span class="lnt"> 50
+</span><span class="lnt"> 51
+</span><span class="lnt"> 52
+</span><span class="lnt"> 53
+</span><span class="lnt"> 54
+</span><span class="lnt"> 55
+</span><span class="lnt"> 56
+</span><span class="lnt"> 57
+</span><span class="lnt"> 58
+</span><span class="lnt"> 59
+</span><span class="lnt"> 60
+</span><span class="lnt"> 61
+</span><span class="lnt"> 62
+</span><span class="lnt"> 63
+</span><span class="lnt"> 64
+</span><span class="lnt"> 65
+</span><span class="lnt"> 66
+</span><span class="lnt"> 67
+</span><span class="lnt"> 68
+</span><span class="lnt"> 69
+</span><span class="lnt"> 70
+</span><span class="lnt"> 71
+</span><span class="lnt"> 72
+</span><span class="lnt"> 73
+</span><span class="lnt"> 74
+</span><span class="lnt"> 75
+</span><span class="lnt"> 76
+</span><span class="lnt"> 77
+</span><span class="lnt"> 78
+</span><span class="lnt"> 79
+</span><span class="lnt"> 80
+</span><span class="lnt"> 81
+</span><span class="lnt"> 82
+</span><span class="lnt"> 83
+</span><span class="lnt"> 84
+</span><span class="lnt"> 85
+</span><span class="lnt"> 86
+</span><span class="lnt"> 87
+</span><span class="lnt"> 88
+</span><span class="lnt"> 89
+</span><span class="lnt"> 90
+</span><span class="lnt"> 91
+</span><span class="lnt"> 92
+</span><span class="lnt"> 93
+</span><span class="lnt"> 94
+</span><span class="lnt"> 95
+</span><span class="lnt"> 96
+</span><span class="lnt"> 97
+</span><span class="lnt"> 98
+</span><span class="lnt"> 99
+</span><span class="lnt">100
+</span><span class="lnt">101
+</span><span class="lnt">102
+</span><span class="lnt">103
+</span><span class="lnt">104
+</span><span class="lnt">105
+</span><span class="lnt">106
+</span><span class="lnt">107
+</span><span class="lnt">108
+</span><span class="lnt">109
+</span><span class="lnt">110
+</span><span class="lnt">111
+</span><span class="lnt">112
+</span><span class="lnt">113
+</span><span class="lnt">114
+</span><span class="lnt">115
+</span><span class="lnt">116
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">CoreGraphics</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">struct</span> <span class="nc">Detection</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">box</span><span class="p">:</span> <span class="n">CGRect</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">score</span><span class="p">:</span> <span class="nb">Float</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">cls</span><span class="p">:</span> <span class="nb">Int</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">struct</span> <span class="nc">Track</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">id</span><span class="p">:</span> <span class="nb">Int</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">box</span><span class="p">:</span> <span class="n">CGRect</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">cx</span><span class="p">:</span> <span class="nb">Double</span><span class="p">,</span> <span class="n">cy</span><span class="p">:</span> <span class="nb">Double</span><span class="p">,</span> <span class="n">h</span><span class="p">:</span> <span class="nb">Double</span><span class="p">,</span> <span class="n">aspect</span><span class="p">:</span> <span class="nb">Double</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">vx</span><span class="p">:</span> <span class="nb">Double</span> <span class="p">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">vy</span><span class="p">:</span> <span class="nb">Double</span> <span class="p">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">vh</span><span class="p">:</span> <span class="nb">Double</span> <span class="p">=</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">missed</span><span class="p">:</span> <span class="nb">Int</span> <span class="p">=</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">func</span> <span class="nf">iou</span><span class="p">(</span><span class="kc">_</span> <span class="n">a</span><span class="p">:</span> <span class="n">CGRect</span><span class="p">,</span> <span class="kc">_</span> <span class="n">b</span><span class="p">:</span> <span class="n">CGRect</span><span class="p">)</span> <span class="p">-&gt;</span> <span class="nb">Double</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">x1</span> <span class="p">=</span> <span class="bp">max</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">minX</span><span class="p">,</span> <span class="n">b</span><span class="p">.</span><span class="n">minX</span><span class="p">),</span> <span class="n">y1</span> <span class="p">=</span> <span class="bp">max</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">minY</span><span class="p">,</span> <span class="n">b</span><span class="p">.</span><span class="n">minY</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">x2</span> <span class="p">=</span> <span class="bp">min</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">maxX</span><span class="p">,</span> <span class="n">b</span><span class="p">.</span><span class="n">maxX</span><span class="p">),</span> <span class="n">y2</span> <span class="p">=</span> <span class="bp">min</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">maxY</span><span class="p">,</span> <span class="n">b</span><span class="p">.</span><span class="n">maxY</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">inter</span> <span class="p">=</span> <span class="bp">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">x2</span> <span class="o">-</span> <span class="n">x1</span><span class="p">)</span> <span class="o">*</span> <span class="bp">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">y2</span> <span class="o">-</span> <span class="n">y1</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">uni</span> <span class="p">=</span> <span class="n">a</span><span class="p">.</span><span class="n">width</span> <span class="o">*</span> <span class="n">a</span><span class="p">.</span><span class="n">height</span> <span class="o">+</span> <span class="n">b</span><span class="p">.</span><span class="n">width</span> <span class="o">*</span> <span class="n">b</span><span class="p">.</span><span class="n">height</span> <span class="o">-</span> <span class="n">inter</span>
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="n">uni</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="p">?</span> <span class="nb">Double</span><span class="p">(</span><span class="n">inter</span> <span class="o">/</span> <span class="n">uni</span><span class="p">)</span> <span class="p">:</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kr">final</span> <span class="kd">class</span> <span class="nc">ByteTrackLite</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">var</span> <span class="nv">tracks</span><span class="p">:</span> <span class="p">[</span><span class="n">Track</span><span class="p">]</span> <span class="p">=</span> <span class="p">[]</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">var</span> <span class="nv">nextID</span> <span class="p">=</span> <span class="mi">1</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">let</span> <span class="nv">buffer</span> <span class="p">=</span> <span class="mi">30</span>          <span class="c1">// 丢失多少帧后删轨迹</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">let</span> <span class="nv">highThresh</span><span class="p">:</span> <span class="nb">Float</span> <span class="p">=</span> <span class="mf">0.5</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">let</span> <span class="nv">lowThresh</span><span class="p">:</span> <span class="nb">Float</span> <span class="p">=</span> <span class="mf">0.1</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">let</span> <span class="nv">newThresh</span><span class="p">:</span> <span class="nb">Float</span> <span class="p">=</span> <span class="mf">0.6</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">func</span> <span class="nf">step</span><span class="p">(</span><span class="kc">_</span> <span class="n">dets</span><span class="p">:</span> <span class="p">[</span><span class="n">Detection</span><span class="p">])</span> <span class="p">-&gt;</span> <span class="p">[(</span><span class="nb">Int</span><span class="p">,</span> <span class="n">CGRect</span><span class="p">)]</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="c1">// 1) 匀速预测：位置加上估计速度</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="n">i</span> <span class="k">in</span> <span class="n">tracks</span><span class="p">.</span><span class="bp">indices</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">guard</span> <span class="o">!</span><span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">box</span><span class="p">.</span><span class="bp">isEmpty</span> <span class="k">else</span> <span class="p">{</span> <span class="k">continue</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">cx</span> <span class="o">+=</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">vx</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">cy</span> <span class="o">+=</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">vy</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">h</span> <span class="o">+=</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">vh</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">h</span> <span class="p">=</span> <span class="bp">max</span><span class="p">(</span><span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">h</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">box</span> <span class="p">=</span> <span class="n">rect</span><span class="p">(</span><span class="n">cx</span><span class="p">:</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">cx</span><span class="p">,</span> <span class="n">cy</span><span class="p">:</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">cy</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">                                 <span class="n">h</span><span class="p">:</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">h</span><span class="p">,</span> <span class="n">aspect</span><span class="p">:</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">aspect</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="kd">let</span> <span class="nv">high</span> <span class="p">=</span> <span class="n">dets</span><span class="p">.</span><span class="bp">filter</span> <span class="p">{</span> <span class="nv">$0</span><span class="p">.</span><span class="n">score</span> <span class="o">&gt;=</span> <span class="n">highThresh</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">let</span> <span class="nv">low</span>  <span class="p">=</span> <span class="n">dets</span><span class="p">.</span><span class="bp">filter</span> <span class="p">{</span> <span class="nv">$0</span><span class="p">.</span><span class="n">score</span> <span class="o">&gt;=</span> <span class="n">lowThresh</span> <span class="o">&amp;&amp;</span> <span class="nv">$0</span><span class="p">.</span><span class="n">score</span> <span class="o">&lt;</span> <span class="n">highThresh</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="kd">var</span> <span class="nv">matchedTrack</span> <span class="p">=</span> <span class="n">Set</span><span class="p">&lt;</span><span class="nb">Int</span><span class="p">&gt;()</span>      <span class="c1">// tracks 下标</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">var</span> <span class="nv">matchedDet</span> <span class="p">=</span> <span class="n">Set</span><span class="p">&lt;</span><span class="nb">Int</span><span class="p">&gt;()</span>        <span class="c1">// high 下标</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="c1">// 2) 第一阶段：高分框 vs 全部轨迹（类别必须一致）</span>
+</span></span><span class="line"><span class="cl">        <span class="n">assign</span><span class="p">(&amp;</span><span class="n">matchedTrack</span><span class="p">,</span> <span class="p">&amp;</span><span class="n">matchedDet</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="c1">// 3) 第二阶段：低分框只救仍未被匹配的轨迹</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">var</span> <span class="nv">lowPairs</span><span class="p">:</span> <span class="p">[(</span><span class="nb">Int</span><span class="p">,</span> <span class="nb">Int</span><span class="p">,</span> <span class="nb">Double</span><span class="p">)]</span> <span class="p">=</span> <span class="p">[]</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="p">(</span><span class="n">ti</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="k">in</span> <span class="n">tracks</span><span class="p">.</span><span class="n">enumerated</span><span class="p">()</span> <span class="k">where</span> <span class="o">!</span><span class="n">matchedTrack</span><span class="p">.</span><span class="bp">contains</span><span class="p">(</span><span class="n">ti</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">for</span> <span class="p">(</span><span class="n">di</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span> <span class="k">in</span> <span class="n">low</span><span class="p">.</span><span class="n">enumerated</span><span class="p">()</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="kd">let</span> <span class="nv">v</span> <span class="p">=</span> <span class="n">iou</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">box</span><span class="p">,</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">                <span class="k">if</span> <span class="n">v</span> <span class="o">&gt;</span> <span class="mf">0.3</span> <span class="p">{</span> <span class="n">lowPairs</span><span class="p">.</span><span class="n">append</span><span class="p">((</span><span class="n">ti</span><span class="p">,</span> <span class="n">di</span><span class="p">,</span> <span class="n">v</span><span class="p">))</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">            <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="p">(</span><span class="n">ti</span><span class="p">,</span> <span class="kc">_</span><span class="p">,</span> <span class="kc">_</span><span class="p">)</span> <span class="k">in</span> <span class="n">lowPairs</span><span class="p">.</span><span class="bp">sorted</span><span class="p">(</span><span class="n">by</span><span class="p">:</span> <span class="p">{</span> <span class="nv">$0</span><span class="p">.</span><span class="mi">2</span> <span class="o">&gt;</span> <span class="nv">$1</span><span class="p">.</span><span class="mi">2</span> <span class="p">})</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="n">matchedTrack</span><span class="p">.</span><span class="bp">insert</span><span class="p">(</span><span class="n">ti</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="c1">// 4) 没配上的轨迹累计丢失帧数，超 buffer 就删</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="n">i</span> <span class="k">in</span> <span class="n">tracks</span><span class="p">.</span><span class="bp">indices</span> <span class="k">where</span> <span class="o">!</span><span class="n">matchedTrack</span><span class="p">.</span><span class="bp">contains</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">missed</span> <span class="o">+=</span> <span class="mi">1</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">vx</span> <span class="o">*=</span> <span class="mf">0.9</span><span class="p">;</span> <span class="n">tracks</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">vy</span> <span class="o">*=</span> <span class="mf">0.9</span>   <span class="c1">// 丢失时衰减速度</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="n">tracks</span><span class="p">.</span><span class="bp">removeAll</span> <span class="p">{</span> <span class="nv">$0</span><span class="p">.</span><span class="n">missed</span> <span class="o">&gt;</span> <span class="n">buffer</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="c1">// 5) 剩下够分的新检测开新轨迹</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="p">(</span><span class="n">di</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span> <span class="k">in</span> <span class="n">high</span><span class="p">.</span><span class="n">enumerated</span><span class="p">()</span> <span class="k">where</span> <span class="o">!</span><span class="n">matchedDet</span><span class="p">.</span><span class="bp">contains</span><span class="p">(</span><span class="n">di</span><span class="p">)</span> <span class="o">&amp;&amp;</span> <span class="n">d</span><span class="p">.</span><span class="n">score</span> <span class="o">&gt;=</span> <span class="n">newThresh</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">makeTrack</span><span class="p">(</span><span class="n">d</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="n">tracks</span><span class="p">.</span><span class="bp">filter</span> <span class="p">{</span> <span class="o">!</span><span class="nv">$0</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="bp">isEmpty</span> <span class="p">}.</span><span class="bp">map</span> <span class="p">{</span> <span class="p">(</span><span class="nv">$0</span><span class="p">.</span><span class="n">id</span><span class="p">,</span> <span class="nv">$0</span><span class="p">.</span><span class="n">box</span><span class="p">)</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">func</span> <span class="nf">makeTrack</span><span class="p">(</span><span class="kc">_</span> <span class="n">d</span><span class="p">:</span> <span class="n">Detection</span><span class="p">)</span> <span class="p">-&gt;</span> <span class="n">Track</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">let</span> <span class="nv">id</span> <span class="p">=</span> <span class="n">nextID</span><span class="p">;</span> <span class="n">nextID</span> <span class="o">+=</span> <span class="mi">1</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="n">Track</span><span class="p">(</span><span class="n">id</span><span class="p">:</span> <span class="n">id</span><span class="p">,</span> <span class="n">box</span><span class="p">:</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">                     <span class="n">cx</span><span class="p">:</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">midX</span><span class="p">,</span> <span class="n">cy</span><span class="p">:</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">midY</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">                     <span class="n">h</span><span class="p">:</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">height</span><span class="p">,</span> <span class="n">aspect</span><span class="p">:</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">width</span> <span class="o">/</span> <span class="bp">max</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">height</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">func</span> <span class="nf">rect</span><span class="p">(</span><span class="n">cx</span><span class="p">:</span> <span class="nb">Double</span><span class="p">,</span> <span class="n">cy</span><span class="p">:</span> <span class="nb">Double</span><span class="p">,</span> <span class="n">h</span><span class="p">:</span> <span class="nb">Double</span><span class="p">,</span> <span class="n">aspect</span><span class="p">:</span> <span class="nb">Double</span><span class="p">)</span> <span class="p">-&gt;</span> <span class="n">CGRect</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">let</span> <span class="nv">w</span> <span class="p">=</span> <span class="n">h</span> <span class="o">*</span> <span class="n">aspect</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="n">CGRect</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">cx</span> <span class="o">-</span> <span class="n">w</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">cy</span> <span class="o">-</span> <span class="n">h</span> <span class="o">/</span> <span class="mi">2</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="n">w</span><span class="p">,</span> <span class="n">height</span><span class="p">:</span> <span class="n">h</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">func</span> <span class="nf">assign</span><span class="p">(</span><span class="kc">_</span> <span class="n">mt</span><span class="p">:</span> <span class="kr">inout</span> <span class="n">Set</span><span class="p">&lt;</span><span class="nb">Int</span><span class="p">&gt;,</span> <span class="kc">_</span> <span class="n">md</span><span class="p">:</span> <span class="kr">inout</span> <span class="n">Set</span><span class="p">&lt;</span><span class="nb">Int</span><span class="p">&gt;,</span> <span class="kc">_</span> <span class="n">dets</span><span class="p">:</span> <span class="p">[</span><span class="n">Detection</span><span class="p">])</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">var</span> <span class="nv">pairs</span><span class="p">:</span> <span class="p">[(</span><span class="nb">Int</span><span class="p">,</span> <span class="nb">Int</span><span class="p">,</span> <span class="nb">Double</span><span class="p">)]</span> <span class="p">=</span> <span class="p">[]</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="p">(</span><span class="n">ti</span><span class="p">,</span> <span class="n">t</span><span class="p">)</span> <span class="k">in</span> <span class="n">tracks</span><span class="p">.</span><span class="n">enumerated</span><span class="p">()</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">for</span> <span class="p">(</span><span class="n">di</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span> <span class="k">in</span> <span class="n">dets</span><span class="p">.</span><span class="n">enumerated</span><span class="p">()</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="kd">let</span> <span class="nv">v</span> <span class="p">=</span> <span class="n">iou</span><span class="p">(</span><span class="n">t</span><span class="p">.</span><span class="n">box</span><span class="p">,</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">                <span class="k">if</span> <span class="n">v</span> <span class="o">&gt;</span> <span class="mf">0.3</span> <span class="p">{</span> <span class="n">pairs</span><span class="p">.</span><span class="n">append</span><span class="p">((</span><span class="n">ti</span><span class="p">,</span> <span class="n">di</span><span class="p">,</span> <span class="n">v</span><span class="p">))</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">            <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="k">for</span> <span class="p">(</span><span class="n">ti</span><span class="p">,</span> <span class="n">di</span><span class="p">,</span> <span class="kc">_</span><span class="p">)</span> <span class="k">in</span> <span class="n">pairs</span><span class="p">.</span><span class="bp">sorted</span><span class="p">(</span><span class="n">by</span><span class="p">:</span> <span class="p">{</span> <span class="nv">$0</span><span class="p">.</span><span class="mi">2</span> <span class="o">&gt;</span> <span class="nv">$1</span><span class="p">.</span><span class="mi">2</span> <span class="p">})</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">            <span class="k">guard</span> <span class="o">!</span><span class="n">mt</span><span class="p">.</span><span class="bp">contains</span><span class="p">(</span><span class="n">ti</span><span class="p">),</span> <span class="o">!</span><span class="n">md</span><span class="p">.</span><span class="bp">contains</span><span class="p">(</span><span class="n">di</span><span class="p">)</span> <span class="k">else</span> <span class="p">{</span> <span class="k">continue</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">            <span class="n">mt</span><span class="p">.</span><span class="bp">insert</span><span class="p">(</span><span class="n">ti</span><span class="p">);</span> <span class="n">md</span><span class="p">.</span><span class="bp">insert</span><span class="p">(</span><span class="n">di</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="c1">// 用观测值平滑校正位置，同时更新速度估计</span>
+</span></span><span class="line"><span class="cl">            <span class="kd">let</span> <span class="nv">d</span> <span class="p">=</span> <span class="n">dets</span><span class="p">[</span><span class="n">di</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl">            <span class="kd">let</span> <span class="nv">t</span> <span class="p">=</span> <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">]</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">].</span><span class="n">vx</span> <span class="p">=</span> <span class="mf">0.7</span> <span class="o">*</span> <span class="n">t</span><span class="p">.</span><span class="n">vx</span> <span class="o">+</span> <span class="mf">0.3</span> <span class="o">*</span> <span class="p">(</span><span class="nb">Double</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">midX</span><span class="p">)</span> <span class="o">-</span> <span class="n">t</span><span class="p">.</span><span class="n">cx</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">].</span><span class="n">vy</span> <span class="p">=</span> <span class="mf">0.7</span> <span class="o">*</span> <span class="n">t</span><span class="p">.</span><span class="n">vy</span> <span class="o">+</span> <span class="mf">0.3</span> <span class="o">*</span> <span class="p">(</span><span class="nb">Double</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">midY</span><span class="p">)</span> <span class="o">-</span> <span class="n">t</span><span class="p">.</span><span class="n">cy</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">].</span><span class="n">cx</span> <span class="p">=</span> <span class="nb">Double</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">midX</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">].</span><span class="n">cy</span> <span class="p">=</span> <span class="nb">Double</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">midY</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">].</span><span class="n">h</span>  <span class="p">=</span> <span class="nb">Double</span><span class="p">(</span><span class="n">d</span><span class="p">.</span><span class="n">box</span><span class="p">.</span><span class="n">height</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">].</span><span class="n">box</span> <span class="p">=</span> <span class="n">d</span><span class="p">.</span><span class="n">box</span>
+</span></span><span class="line"><span class="cl">            <span class="n">tracks</span><span class="p">[</span><span class="n">ti</span><span class="p">].</span><span class="n">missed</span> <span class="p">=</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>这段是能跑的精简版：预测加指数平滑校正在静止和缓动场景下和完整 Kalman 表现接近，但省掉了 8x8 协方差矩阵运算。需要处理剧烈机动（体育、舞蹈、急转弯）时应该换成完整 Kalman，或者上 OC-SORT 这类观测中心的做法——它专门解决非线性运动下的协方差漂移。</p>
+<p>匹配用的是贪心而不是匈牙利算法，这是我的刻意选择：贪心是 O(n·m)、不分配内存、轨迹数和检测数不等也不会炸；30fps 的手机上，掉一帧比次优分配明显得多。</p>
+<h2 id="第三步接上-core-ml-输出">第三步：接上 Core ML 输出</h2>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">CoreML</span>
+</span></span><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">Vision</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="c1">// 输入的 CVPixelBuffer 已按模型 imgsz 缩放，输出坐标还是这个 640 空间的</span>
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">out</span> <span class="p">=</span> <span class="k">try</span> <span class="n">model</span><span class="p">.</span><span class="n">prediction</span><span class="p">(</span><span class="n">image</span><span class="p">:</span> <span class="n">pixelBuffer</span><span class="p">).</span><span class="n">var_1010</span>   <span class="c1">// (1,1000,6) 改成实际输出名</span>
+</span></span><span class="line"><span class="cl"><span class="kd">var</span> <span class="nv">dets</span><span class="p">:</span> <span class="p">[</span><span class="n">Detection</span><span class="p">]</span> <span class="p">=</span> <span class="p">[]</span>
+</span></span><span class="line"><span class="cl"><span class="k">for</span> <span class="n">i</span> <span class="k">in</span> <span class="mf">0.</span><span class="p">.&lt;</span><span class="mi">1000</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">base</span> <span class="p">=</span> <span class="n">i</span> <span class="o">*</span> <span class="mi">6</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">score</span> <span class="p">=</span> <span class="n">out</span><span class="p">[</span><span class="n">base</span> <span class="o">+</span> <span class="mi">4</span><span class="p">].</span><span class="n">floatValue</span>
+</span></span><span class="line"><span class="cl">    <span class="k">if</span> <span class="n">score</span> <span class="o">&lt;</span> <span class="mf">0.1</span> <span class="p">{</span> <span class="k">continue</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">x1</span> <span class="p">=</span> <span class="n">CGFloat</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">base</span> <span class="o">+</span> <span class="mi">0</span><span class="p">].</span><span class="n">floatValue</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">y1</span> <span class="p">=</span> <span class="n">CGFloat</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">base</span> <span class="o">+</span> <span class="mi">1</span><span class="p">].</span><span class="n">floatValue</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">x2</span> <span class="p">=</span> <span class="n">CGFloat</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">base</span> <span class="o">+</span> <span class="mi">2</span><span class="p">].</span><span class="n">floatValue</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">y2</span> <span class="p">=</span> <span class="n">CGFloat</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">base</span> <span class="o">+</span> <span class="mi">3</span><span class="p">].</span><span class="n">floatValue</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">cls</span> <span class="p">=</span> <span class="nb">Int</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="n">base</span> <span class="o">+</span> <span class="mi">5</span><span class="p">].</span><span class="n">floatValue</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="n">dets</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">Detection</span><span class="p">(</span><span class="n">box</span><span class="p">:</span> <span class="n">CGRect</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">x1</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">y1</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="n">x2</span> <span class="o">-</span> <span class="n">x1</span><span class="p">,</span> <span class="n">height</span><span class="p">:</span> <span class="n">y2</span> <span class="o">-</span> <span class="n">y1</span><span class="p">),</span>
+</span></span><span class="line"><span class="cl">                          <span class="n">score</span><span class="p">:</span> <span class="n">score</span><span class="p">,</span> <span class="n">cls</span><span class="p">:</span> <span class="n">cls</span><span class="p">))</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">layered</span> <span class="p">=</span> <span class="n">ByteTrackLite</span><span class="p">().</span><span class="n">step</span><span class="p">(</span><span class="n">dets</span><span class="p">)</span>   <span class="c1">// 实例必须跨帧保留，别在帧循环里 new</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>三个必踩的坑：</p>
+<ul>
+<li><strong>跟踪器实例要跨帧持有</strong>。写在 <code>captureOutput</code> 里每帧 new 一个，等于每帧都从零开始，ID 永远是 1。这个错误我看过不止一次。</li>
+<li><strong>坐标空间要统一</strong>。模型输出是 imgsz 空间的像素，Vision 的框是归一化空间。两边混用会导致预测和检测永远不重叠，表现为所有轨迹每帧全断。</li>
+<li><strong>框的坐标系</strong>。Core ML 输出原点在左上，Vision 输出原点在左下。转发给 overlay 之前转一次，否则画面上下颠倒。</li>
+</ul>
+<h2 id="调参与验收">调参与验收</h2>
+<p>真正决定体验的是这三个参数：</p>
+<ul>
+<li><code>buffer</code>（默认 30 帧）：短遮挡多就加长，长遮挡场景可以给到 60；但越长，错认的成本越高。Ultralytics Tracker 把这个概念换成了秒（<code>max_age</code> 默认 10 秒），比帧数更好理解，因为帧率一变帧数就不准了。</li>
+<li><code>newThresh</code>（默认 0.6）：调低会更早认出新目标，代价是噪声框也能开轨迹，画面里满屏幽灵 ID。</li>
+<li>相机运动补偿：移动镜头场景打开光流补偿（ByteTrack 论文版不带，BoT-SORT 带）。纯 Swift 版的取舍是不做 CMC，换来更小的 CPU 占用——手机端基本都是手持，慎用。</li>
+</ul>
+<p>验收别看主观感受，看两个数字：<strong>ID switch 次数</strong>（同一目标被换了几次 ID，越低越好）和<strong>轨迹连续性</strong>（目标在画面里多久维持同一个 ID）。Ultralytics 官方在 MOT17 上做过对比，用同一个 YOLO26x 检测器，BoT-SORT 出现 498 次 ID 跳变，Ultralytics Tracker 是 247 次——但那是加了外观特征的结果，纯 IoU 的 ByteTrack 会更差，这就是要不要为外观付出端侧算力的分界线。</p>
+<p>性能上给量级估算：跟踪器本身只是框的运算，每帧开销远小于检测器，跑满 30fps 不是瓶颈；真正的成本还是在 Core ML 推理。想拿到自己设备上的准确数字，用 Xcode 的 Core ML Performance report 看每段耗时，别信博客里的横评数字——芯片代差比框架差异大得多。</p>
+<h2 id="收尾什么时候该上外观特征">收尾：什么时候该上外观特征</h2>
+<p>ByteTrack 够用的场景：固定机位、目标不重叠、人数不多。这些人脸打卡、宠物看家、观鸟计数都能吃。</p>
+<p>不够用的场景：两个穿同样校服的人擦肩而过、超市货架上同款包装的商品、人群密集的商场。这时候纯 IoU 必然换 ID，得引入外观特征：走 Ultralytics Tracker 的原生特征复用，或者用 BoxMOT 导一个轻量 ReID 编码器（OSNet 系列可以导 Core ML FP16）。代价是每帧多一次前向，端侧电量账要重算。</p>
+<p>一句话总结这条流水线的分工：<strong>检测器负责看见，跟踪器负责认出，模型不需要知道自己被跟踪。</strong> 把状态机写对，比换更大的模型有效得多。</p>
+<hr>
+<p>参考与可跑方案（截至 2026-12 验证）：</p>
+<ul>
+<li><code>ultralytics</code> 8.4.231+：<code>model.track()</code> 默认 Ultralytics Tracker，切 ByteTrack 用 <code>tracker=&quot;bytetrack.yaml&quot;</code>，支持 detect/segment/pose/OBB 全任务</li>
+<li><code>k2-fsa/sherpa-onnx</code>：语音方向的同类思路，同一个&quot;端侧全家桶&quot;项目，v2.0.4（2026-12-09）</li>
+<li><code>mikel-brostrom/boxmot</code> v26.0.0：九种跟踪器 + 原生 Core ML FP16 导出，适合先离线评测再定方案</li>
+<li><code>john-rocky/CoreML-Models</code>：纯 Swift ByteTrack（MIT）+ 多种 YOLO Core ML 示例工程，最适合直接抄进 iOS 项目</li>
+</ul>
+</div><div class="post-footer" id="post-footer">
+    <div class="post-info">
+        <div class="post-info-line">
+            <div class="post-info-mod">
+                <span>更新于 2026-12-14&nbsp;<a class="git-hash" href="https://github.com/cikichen/hugo-sync/commit/9ec43ac56475c96b2144ab74bd0f682962f5be42" target="_blank" title="commit by Simon Chen(cikichen@gmail.com) 9ec43ac56475c96b2144ab74bd0f682962f5be42: Auto: 2026-12-14">
+                                    <i class="fas fa-hashtag fa-fw" aria-hidden="true"></i>9ec43ac5</a></span>
+            </div></div>
+        <div class="post-info-line">
+            <div class="post-info-md"></div>
+            <div class="post-info-share">
+                <span><a href="javascript:void(0);" title="分享到 Twitter" data-sharer="twitter" data-url="https://www.ithome.me/post/2026/12/14/edge-ai-multi-object-tracking-coreml/" data-title="端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪" data-via="ChenCiki" data-hashtags="端侧AI,多目标跟踪,ByteTrack,CoreML,YOLO26,Swift"><i class="fab fa-twitter fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 Linkedin" data-sharer="linkedin" data-url="https://www.ithome.me/post/2026/12/14/edge-ai-multi-object-tracking-coreml/"><i class="fab fa-linkedin fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 微博" data-sharer="weibo" data-url="https://www.ithome.me/post/2026/12/14/edge-ai-multi-object-tracking-coreml/" data-title="端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪" data-ralateuid="xxx"><i class="fab fa-weibo fa-fw" aria-hidden="true"></i></a></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="post-info-more">
+        <section class="post-tags"><i class="fas fa-tags fa-fw" aria-hidden="true"></i>&nbsp;<a href="/tags/%E7%AB%AF%E4%BE%A7ai/">端侧AI</a>,&nbsp;<a href="/tags/%E5%A4%9A%E7%9B%AE%E6%A0%87%E8%B7%9F%E8%B8%AA/">多目标跟踪</a>,&nbsp;<a href="/tags/bytetrack/">ByteTrack</a>,&nbsp;<a href="/tags/coreml/">CoreML</a>,&nbsp;<a href="/tags/yolo26/">YOLO26</a>,&nbsp;<a href="/tags/swift/">Swift</a></section>
+        <section>
+            <span><a href="javascript:void(0);" onclick="window.history.back();">返回</a></span>&nbsp;|&nbsp;<span><a href="/">主页</a></span>
+        </section>
+    </div>
+
+    <div class="post-nav"><a href="/post/2026/12/07/github-trending-weekly/" class="prev" rel="prev" title="GitHub Trending 周报 - 2026-12-07"><i class="fas fa-angle-left fa-fw" aria-hidden="true"></i>GitHub Trending 周报 - 2026-12-07</a></div>
+</div>
+<div id="comments"><div id="gitalk" class="comment"></div><noscript>
+                Please enable JavaScript to view the comments powered by <a href="https://github.com/gitalk/gitalk"></a>Gitalk</a>.
+            </noscript></div></article></div>
+            </main><footer class="footer">
+        <div class="footer-container"><div class="footer-line" itemscope itemtype="http://schema.org/CreativeWork"><i class="far fa-copyright fa-fw" aria-hidden="true"></i><span itemprop="copyrightYear">2011 - 2026</span><span class="author" itemprop="copyrightHolder">&nbsp;<a href="https://www.ithome.me/" target="_blank">Simon Chen</a></span>&nbsp;|&nbsp;<span class="license"><a rel="license external nofollow noopener noreferrer" href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank">CC BY-NC-ND 4.0</a></span></div>
+        </div>
+    </footer></div>
+
+        <div id="fixed-buttons"><a href="#" id="back-to-top" class="fixed-button" title="回到顶部">
+                <i class="fas fa-arrow-up fa-fw" aria-hidden="true"></i>
+            </a><a href="#" id="view-comments" class="fixed-button" title="查看评论">
+                <i class="fas fa-comment fa-fw" aria-hidden="true"></i>
+            </a>
+        </div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/css/lightgallery-bundle.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.css"><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/autocomplete.js@0.38.1/dist/autocomplete.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lunr@2.3.9/lunr.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.stemmer.support.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.zh.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lazysizes@5.3.1/lazysizes.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/lightgallery.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/thumbnail/lg-thumbnail.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/zoom/lg-zoom.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/clipboard@2.0.11/dist/clipboard.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/sharer.js@0.5.1/sharer.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/auto-render.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/mhchem.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.js"></script><script type="text/javascript">window.config={"code":{"copyTitle":"复制到剪贴板","maxShownLines":50},"comment":{"gitalk":{"admin":["cikichen"],"clientID":"be0f52370ed1285b6c7c","clientSecret":"734a7d8d0ded346ca7a3d565d57de3f8eeb2850b","id":"2026-12-14T00:00:00Z","owner":"cikichen","repo":"gitalk","title":"端侧多目标跟踪实战：给检测框装上稳定 ID，用 YOLO26 加 ByteTrack 做视频目标跟踪"}},"cookieconsent":{"content":{"dismiss":"我知道了","link":"了解更多","message":"本网站使用 Cookies 来改善您的浏览体验."},"enable":true,"palette":{"button":{"background":"#f0f0f0"},"popup":{"background":"#1aa3ff"}},"theme":"edgeless"},"lightgallery":true,"math":{"delimiters":[{"display":true,"left":"$$","right":"$$"},{"display":true,"left":"\\[","right":"\\]"},{"display":true,"left":"\\begin{equation}","right":"\\end{equation}"},{"display":true,"left":"\\begin{equation*}","right":"\\end{equation*}"},{"display":true,"left":"\\begin{align}","right":"\\end{align}"},{"display":true,"left":"\\begin{align*}","right":"\\end{align*}"},{"display":true,"left":"\\begin{alignat}","right":"\\end{alignat}"},{"display":true,"left":"\\begin{alignat*}","right":"\\end{alignat*}"},{"display":true,"left":"\\begin{gather}","right":"\\end{gather}"},{"display":true,"left":"\\begin{CD}","right":"\\end{CD}"},{"display":false,"left":"$","right":"$"},{"display":false,"left":"\\(","right":"\\)"}],"strict":false},"search":{"highlightTag":"em","lunrIndexURL":"/index.json","lunrLanguageCode":"zh","lunrSegmentitURL":"/lib/lunr/lunr.segmentit.js","maxResultLength":10,"noResultsFound":"没有找到结果","snippetLength":50,"type":"lunr"}};</script><script type="text/javascript" src="/js/theme.min.js"></script></body>
+</html>
