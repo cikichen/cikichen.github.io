@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="robots" content="noodp" />
+        <title>端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具 - 编程心语</title><meta name="Description" content="iOS 27 的 Foundation Models 不再只是聊天接口：Tool、Generable、DynamicProfile 和内置 OCRTool 凑齐了端侧 Agent 的闭环。本文用一个小票记账 Agent，讲清工具调用、结构化参数、写操作确认和上下文控制。"><meta property="og:url" content="https://www.ithome.me/post/2026/12/21/on-device-agent-foundation-models/">
+	<meta property="og:site_name" content="编程心语">
+	<meta property="og:title" content="端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具">
+	<meta property="og:description" content="iOS 27 的 Foundation Models 不再只是聊天接口：Tool、Generable、DynamicProfile 和内置 OCRTool 凑齐了端侧 Agent 的闭环。本文用一个小票记账 Agent，讲清工具调用、结构化参数、写操作确认和上下文控制。">
+	<meta property="og:locale" content="zh_CN">
+	<meta property="og:type" content="article">
+		<meta property="article:section" content="posts">
+		<meta property="article:published_time" content="2026-12-21T08:00:00+08:00">
+		<meta property="article:modified_time" content="2026-12-21T08:00:00+08:00">
+		<meta property="article:tag" content="端侧AI">
+		<meta property="article:tag" content="Foundation Models">
+		<meta property="article:tag" content="AI Agent">
+		<meta property="article:tag" content="Tool Calling">
+		<meta property="article:tag" content="IOS 27">
+		<meta property="article:tag" content="Swift">
+
+	<meta name="twitter:card" content="summary">
+	<meta name="twitter:title" content="端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具">
+	<meta name="twitter:description" content="iOS 27 的 Foundation Models 不再只是聊天接口：Tool、Generable、DynamicProfile 和内置 OCRTool 凑齐了端侧 Agent 的闭环。本文用一个小票记账 Agent，讲清工具调用、结构化参数、写操作确认和上下文控制。">
+			<meta name="twitter:site" content="@ChenCiki">
+<meta name="application-name" content="编程心语">
+<meta name="apple-mobile-web-app-title" content="编程心语"><meta name="theme-color" content="#ffffff"><meta name="msapplication-TileColor" content="#da532c"><link rel="shortcut icon" type="image/x-icon" href="/favicon.ico" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png"><link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"><link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5bbad5"><link rel="manifest" href="/site.webmanifest"><link rel="canonical" href="https://www.ithome.me/post/2026/12/21/on-device-agent-foundation-models/" /><link rel="prev" href="https://www.ithome.me/post/2026/12/14/github-trending-weekly/" /><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/normalize.css@8.0.1/normalize.min.css"><link rel="stylesheet" href="/css/style.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.1.1/css/all.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/animate.css@4.1.1/animate.min.css"><script type="application/ld+json">
+    {
+        "@context": "http://schema.org",
+        "@type": "BlogPosting",
+        "headline": "端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具",
+        "inLanguage": "zh-CN",
+        "mainEntityOfPage": {
+            "@type": "WebPage",
+            "@id": "https:\/\/www.ithome.me\/post\/2026\/12\/21\/on-device-agent-foundation-models\/"
+        },"image": ["https:\/\/www.ithome.me\/cover.png"],"genre": "posts","keywords": "端侧AI, Foundation Models, AI Agent, Tool Calling, iOS 27, Swift","wordcount":  3309 ,
+        "url": "https:\/\/www.ithome.me\/post\/2026\/12\/21\/on-device-agent-foundation-models\/","datePublished": "2026-12-21T08:00:00+08:00","dateModified": "2026-12-21T08:00:00+08:00","publisher": {
+            "@type": "Organization",
+            "name": "SimonChen","logo": "https:\/\/www.ithome.me\/logo.png"},"author": {
+                "@type": "Person",
+                "name": "Simon"
+            },"description": "iOS 27 的 Foundation Models 不再只是聊天接口：Tool、Generable、DynamicProfile 和内置 OCRTool 凑齐了端侧 Agent 的闭环。本文用一个小票记账 Agent，讲清工具调用、结构化参数、写操作确认和上下文控制。"
+    }
+    </script><script async src="https://www.googletagmanager.com/gtag/js?id=G-H1Q5563VR8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-H1Q5563VR8', { 'anonymize_ip': true });
+</script></head>
+    <body data-header-desktop="fixed" data-header-mobile="auto"><script type="text/javascript">(window.localStorage && localStorage.getItem('theme') ? localStorage.getItem('theme') === 'dark' : ('auto' === 'auto' ? window.matchMedia('(prefers-color-scheme: dark)').matches : 'auto' === 'dark')) && document.body.setAttribute('theme', 'dark');</script>
+
+        <div id="mask"></div><div class="wrapper"><header class="desktop" id="header-desktop">
+    <div class="header-wrapper">
+        <div class="header-title">
+            <a href="/" title="编程心语">编程心语</a>
+        </div>
+        <div class="menu">
+            <div class="menu-inner"><a class="menu-item" href="/posts/"> 文章 </a><a class="menu-item" href="/categories/"> 分类 </a><a class="menu-item" href="/tags/"> 标签 </a><a class="menu-item" href="/about-me/"> 关于 </a><span class="menu-item delimiter"></span><span class="menu-item search" id="search-desktop">
+                        <input type="text" placeholder="搜索文章..." id="search-input-desktop">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-desktop" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-desktop" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-desktop">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </span><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                    <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</header><header class="mobile" id="header-mobile">
+    <div class="header-container">
+        <div class="header-wrapper">
+            <div class="header-title">
+                <a href="/" title="编程心语">编程心语</a>
+            </div>
+            <div class="menu-toggle" id="menu-toggle-mobile">
+                <span></span><span></span><span></span>
+            </div>
+        </div>
+        <div class="menu" id="menu-mobile"><div class="search-wrapper">
+                    <div class="search mobile" id="search-mobile">
+                        <input type="text" placeholder="搜索文章..." id="search-input-mobile">
+                        <a href="javascript:void(0);" class="search-button search-toggle" id="search-toggle-mobile" title="搜索">
+                            <i class="fas fa-search fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <a href="javascript:void(0);" class="search-button search-clear" id="search-clear-mobile" title="清空">
+                            <i class="fas fa-times-circle fa-fw" aria-hidden="true"></i>
+                        </a>
+                        <span class="search-button search-loading" id="search-loading-mobile">
+                            <i class="fas fa-spinner fa-fw fa-spin" aria-hidden="true"></i>
+                        </span>
+                    </div>
+                    <a href="javascript:void(0);" class="search-cancel" id="search-cancel-mobile">
+                        取消
+                    </a>
+                </div><a class="menu-item" href="/posts/" title="">文章</a><a class="menu-item" href="/categories/" title="">分类</a><a class="menu-item" href="/tags/" title="">标签</a><a class="menu-item" href="/about-me/" title="">关于</a><a href="javascript:void(0);" class="menu-item theme-switch" title="切换主题">
+                <i class="fas fa-adjust fa-fw" aria-hidden="true"></i>
+            </a></div>
+    </div>
+</header><div class="search-dropdown desktop">
+        <div id="search-dropdown-desktop"></div>
+    </div>
+    <div class="search-dropdown mobile">
+        <div id="search-dropdown-mobile"></div>
+    </div><main class="main">
+                <div class="container"><div class="toc" id="toc-auto">
+            <h2 class="toc-title">目录</h2>
+            <div class="toc-content" id="toc-content-auto"></div>
+        </div><article class="page single"><h1 class="single-title animate__animated animate__flipInX">端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具</h1><div class="post-meta">
+            <div class="post-meta-line"><span class="post-author"><a href="https://www.ithome.me/" title="Author" target="_blank" rel="noopener noreferrer author" class="author"><i class="fas fa-user-circle fa-fw" aria-hidden="true"></i>Simon</a>
+</span>&nbsp;<span class="post-category">收录于 <a href="/categories/ai/"><i class="far fa-folder fa-fw" aria-hidden="true"></i>Ai</a></span></div>
+            <div class="post-meta-line"><i class="far fa-calendar-alt fa-fw" aria-hidden="true"></i>&nbsp;<time datetime="2026-12-21">2026-12-21</time>&nbsp;<i class="fas fa-pencil-alt fa-fw" aria-hidden="true"></i>&nbsp;约 3309 字&nbsp;
+                <i class="far fa-clock fa-fw" aria-hidden="true"></i>&nbsp;预计阅读 7 分钟&nbsp;</div>
+        </div><div class="details toc" id="toc-static"  data-kept="true">
+                <div class="details-summary toc-title">
+                    <span>目录</span>
+                    <span><i class="details-icon fas fa-angle-right" aria-hidden="true"></i></span>
+                </div>
+                <div class="details-content toc-content" id="toc-content-static"><nav id="TableOfContents">
+  <ul>
+    <li><a href="#上一期留下的尾巴">上一期留下的尾巴</a></li>
+    <li><a href="#先选跑道三种端侧-agent-落地方式">先选跑道：三种端侧 Agent 落地方式</a></li>
+    <li><a href="#agent-的三块积木">Agent 的三块积木</a></li>
+    <li><a href="#工具一查预算">工具一：查预算</a></li>
+    <li><a href="#工具二写账本">工具二：写账本</a></li>
+    <li><a href="#用-dynamicprofile-做两阶段-agent">用 DynamicProfile 做两阶段 Agent</a></li>
+    <li><a href="#把图片交给模型">把图片交给模型</a></li>
+    <li><a href="#五个实际会踩的坑">五个实际会踩的坑</a></li>
+    <li><a href="#什么时候别硬上端侧">什么时候别硬上端侧</a></li>
+    <li><a href="#小结">小结</a></li>
+  </ul>
+</nav></div>
+            </div><div class="content" id="content"><h2 id="上一期留下的尾巴">上一期留下的尾巴</h2>
+<p>在《手机也能跑大模型》的结尾，我留了一句话：下一步是让模型调用本地工具。当时这还是个脏活——模型输出一段 JSON，你自己解析、自己校验、自己决定要不要执行，稍有格式偏差就崩。</p>
+<p>iOS 27 把这段路修通了。Foundation Models 框架现在提供 <code>Tool</code> 协议、<code>@Generable</code> 结构化生成、<code>DynamicProfile</code> 动态配置，还把 Vision 的 OCR 和条码识别包成了模型可直接调用的系统工具。换句话说，端侧 Agent 需要的东西，系统已经给齐了。</p>
+<p>这篇文章不做概念科普，直接做一个能跑的小票记账 Agent：拍一张小票，模型自己读文字、自己查预算、自己决定何时写入账本。重点讲清楚三件事——工具怎么定义、写操作怎么加闸门、上下文怎么不爆。</p>
+<h2 id="先选跑道三种端侧-agent-落地方式">先选跑道：三种端侧 Agent 落地方式</h2>
+<p>截至 2026-12-21，iOS 27 已正式发布。端侧 Agent 有三条现实路线：</p>
+<table>
+	<thead>
+			<tr>
+					<th>方案</th>
+					<th>模型来源</th>
+					<th>上下文</th>
+					<th>成本</th>
+					<th>适合场景</th>
+			</tr>
+	</thead>
+	<tbody>
+			<tr>
+					<td>系统端侧模型</td>
+					<td><code>SystemLanguageModel</code></td>
+					<td>4K</td>
+					<td>无 token 费用</td>
+					<td>离线、隐私敏感、低延迟任务</td>
+			</tr>
+			<tr>
+					<td>Private Cloud Compute</td>
+					<td>Apple 云端大模型</td>
+					<td>32K</td>
+					<td>每日限额，小开发者可免费</td>
+					<td>复杂推理、长文档、多轮工具编排</td>
+			</tr>
+			<tr>
+					<td>自带模型</td>
+					<td>Core AI、llama.cpp 等</td>
+					<td>取决于模型</td>
+					<td>无 API 费用，但有包体和内存成本</td>
+					<td>需要完全可控、自定义微调</td>
+			</tr>
+	</tbody>
+</table>
+<p>系统端侧模型适合“单步或少量工具调用”的任务，比如记账、分类、提取字段。PCC 适合“需要想几步”的任务，但它要联网，而且有每日请求上限。自带模型最灵活，代价是你要自己处理模型分发、内存和耗电。</p>
+<p>本文只用系统端侧模型，把离线链路跑通。需要更强推理时，只需把 <code>SystemLanguageModel</code> 换成 PCC 模型，工具和结构化输出代码基本不用改。</p>
+<h2 id="agent-的三块积木">Agent 的三块积木</h2>
+<p>Foundation Models 的工具调用不是黑盒，它按固定六步走：</p>
+<ol>
+<li>你把 prompt、工具列表和 instructions 交给 <code>LanguageModelSession</code></li>
+<li>模型判断“直接回答”还是“需要调工具”</li>
+<li>需要时，模型生成工具名和参数</li>
+<li>框架调用你的 <code>Tool.call(arguments:)</code></li>
+<li>工具返回值写回 transcript</li>
+<li>模型基于工具结果继续生成，直到给出最终回答</li>
+</ol>
+<p>对应到代码，就是三样东西：</p>
+<ul>
+<li><code>Tool</code>：模型能调用的函数，参数和返回值都要能被模型理解</li>
+<li><code>@Generable</code>：把 Swift 类型编译成 schema，让模型按结构生成，而不是吐一段自由文本</li>
+<li><code>LanguageModelSession</code>：保存对话历史、工具列表和 instructions 的容器</li>
+</ul>
+<p>先看数据模型。记账只需要四个字段：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">Foundation</span>
+</span></span><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">FoundationModels</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="p">@</span><span class="n">Generable</span>
+</span></span><span class="line"><span class="cl"><span class="kd">struct</span> <span class="nc">ExpenseDraft</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="p">@</span><span class="n">Guide</span><span class="p">(</span><span class="n">description</span><span class="p">:</span> <span class="s">&#34;商户名称&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">merchant</span><span class="p">:</span> <span class="nb">String</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="p">@</span><span class="n">Guide</span><span class="p">(</span><span class="n">description</span><span class="p">:</span> <span class="s">&#34;总金额，单位元&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">total</span><span class="p">:</span> <span class="nb">Double</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="p">@</span><span class="n">Guide</span><span class="p">(</span><span class="n">description</span><span class="p">:</span> <span class="s">&#34;消费日期，格式 yyyy-MM-dd&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">date</span><span class="p">:</span> <span class="nb">String</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="p">@</span><span class="n">Guide</span><span class="p">(</span><span class="n">description</span><span class="p">:</span> <span class="s">&#34;分类：餐饮、交通、购物、其他&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">category</span><span class="p">:</span> <span class="nb">String</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p><code>@Guide</code> 的 description 不是写给开发者看的注释，它会进入模型上下文。所以描述要短、要具体，别写一整段业务规则。字段类型也要克制：金额用 <code>Double</code>，日期先用字符串，避免模型在复杂类型上浪费 token。</p>
+<h2 id="工具一查预算">工具一：查预算</h2>
+<p>工具的本质是一个带类型的函数。参数用 <code>@Generable</code> 定义，模型会自动生成符合 schema 的实参。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span><span class="lnt">29
+</span><span class="lnt">30
+</span><span class="lnt">31
+</span><span class="lnt">32
+</span><span class="lnt">33
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="n">actor</span> <span class="n">ExpenseStore</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">var</span> <span class="nv">items</span><span class="p">:</span> <span class="p">[</span><span class="n">ExpenseDraft</span><span class="p">]</span> <span class="p">=</span> <span class="p">[]</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">private</span> <span class="kd">let</span> <span class="nv">monthlyBudget</span><span class="p">:</span> <span class="nb">Double</span> <span class="p">=</span> <span class="mi">3000</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">func</span> <span class="nf">remaining</span><span class="p">(</span><span class="n">after</span> <span class="n">amount</span><span class="p">:</span> <span class="nb">Double</span><span class="p">)</span> <span class="p">-&gt;</span> <span class="nb">Double</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">let</span> <span class="nv">spent</span> <span class="p">=</span> <span class="n">items</span><span class="p">.</span><span class="bp">reduce</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="p">{</span> <span class="nv">$0</span> <span class="o">+</span> <span class="nv">$1</span><span class="p">.</span><span class="n">total</span> <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="n">monthlyBudget</span> <span class="o">-</span> <span class="n">spent</span> <span class="o">-</span> <span class="n">amount</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">func</span> <span class="nf">save</span><span class="p">(</span><span class="kc">_</span> <span class="n">draft</span><span class="p">:</span> <span class="n">ExpenseDraft</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">items</span><span class="p">.</span><span class="n">append</span><span class="p">(</span><span class="n">draft</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">struct</span> <span class="nc">BudgetTool</span><span class="p">:</span> <span class="n">Tool</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">name</span> <span class="p">=</span> <span class="s">&#34;checkBudget&#34;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">description</span> <span class="p">=</span> <span class="s">&#34;查询本月剩余预算，用于判断一笔消费是否超支。amount 单位是元。&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">store</span><span class="p">:</span> <span class="n">ExpenseStore</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="p">@</span><span class="n">Generable</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">struct</span> <span class="nc">Arguments</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="p">@</span><span class="n">Guide</span><span class="p">(</span><span class="n">description</span><span class="p">:</span> <span class="s">&#34;准备消费的金额&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">var</span> <span class="nv">amount</span><span class="p">:</span> <span class="nb">Double</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">func</span> <span class="nf">call</span><span class="p">(</span><span class="n">arguments</span><span class="p">:</span> <span class="n">Arguments</span><span class="p">)</span> <span class="n">async</span> <span class="kr">throws</span> <span class="p">-&gt;</span> <span class="nb">String</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">let</span> <span class="nv">left</span> <span class="p">=</span> <span class="n">await</span> <span class="n">store</span><span class="p">.</span><span class="n">remaining</span><span class="p">(</span><span class="n">after</span><span class="p">:</span> <span class="n">arguments</span><span class="p">.</span><span class="n">amount</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="kr">left</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+</span></span><span class="line"><span class="cl">            <span class="p">?</span> <span class="s">&#34;本月还剩 </span><span class="si">\(</span><span class="kr">left</span><span class="si">)</span><span class="s"> 元预算&#34;</span>
+</span></span><span class="line"><span class="cl">            <span class="p">:</span> <span class="s">&#34;已超支 </span><span class="si">\(</span><span class="o">-</span><span class="kr">left</span><span class="si">)</span><span class="s"> 元&#34;</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>这里有个容易忽略的点：<code>description</code> 要写清楚单位。模型不会自动知道你的金额是元还是分。工具描述含糊，参数就会错得莫名其妙。</p>
+<h2 id="工具二写账本">工具二：写账本</h2>
+<p>写操作和读操作必须分开。读可以放开让模型自己决定，写一定要有人确认。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">struct</span> <span class="nc">SaveExpenseTool</span><span class="p">:</span> <span class="n">Tool</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">name</span> <span class="p">=</span> <span class="s">&#34;saveExpense&#34;</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">description</span> <span class="p">=</span> <span class="s">&#34;把一笔账写入本地账本。只有在用户明确确认后才能调用。&#34;</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">store</span><span class="p">:</span> <span class="n">ExpenseStore</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="p">@</span><span class="n">Generable</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">struct</span> <span class="nc">Arguments</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="p">@</span><span class="n">Guide</span><span class="p">(</span><span class="n">description</span><span class="p">:</span> <span class="s">&#34;要保存的账目&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="kd">var</span> <span class="nv">draft</span><span class="p">:</span> <span class="n">ExpenseDraft</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">func</span> <span class="nf">call</span><span class="p">(</span><span class="n">arguments</span><span class="p">:</span> <span class="n">Arguments</span><span class="p">)</span> <span class="n">async</span> <span class="kr">throws</span> <span class="p">-&gt;</span> <span class="nb">String</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="n">await</span> <span class="n">store</span><span class="p">.</span><span class="n">save</span><span class="p">(</span><span class="n">arguments</span><span class="p">.</span><span class="n">draft</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">        <span class="k">return</span> <span class="s">&#34;已保存：</span><span class="si">\(</span><span class="n">arguments</span><span class="p">.</span><span class="n">draft</span><span class="p">.</span><span class="n">merchant</span><span class="si">)</span><span class="s"> </span><span class="si">\(</span><span class="n">arguments</span><span class="p">.</span><span class="n">draft</span><span class="p">.</span><span class="n">total</span><span class="si">)</span><span class="s"> 元&#34;</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>工具本身不负责“确认”，确认是 UI 层的事。我的做法是：扫描阶段只挂 OCR 工具，模型只能读，不能写；用户点确认后，再切到提交阶段，这时才挂 <code>SaveExpenseTool</code>。</p>
+<h2 id="用-dynamicprofile-做两阶段-agent">用 DynamicProfile 做两阶段 Agent</h2>
+<p><code>DynamicProfile</code> 是 iOS 27 新加的声明式配置。它让同一个 <code>LanguageModelSession</code> 在不同阶段拥有不同的 instructions、工具，甚至不同的模型。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span><span class="lnt">21
+</span><span class="lnt">22
+</span><span class="lnt">23
+</span><span class="lnt">24
+</span><span class="lnt">25
+</span><span class="lnt">26
+</span><span class="lnt">27
+</span><span class="lnt">28
+</span><span class="lnt">29
+</span><span class="lnt">30
+</span><span class="lnt">31
+</span><span class="lnt">32
+</span><span class="lnt">33
+</span><span class="lnt">34
+</span><span class="lnt">35
+</span><span class="lnt">36
+</span><span class="lnt">37
+</span><span class="lnt">38
+</span><span class="lnt">39
+</span><span class="lnt">40
+</span><span class="lnt">41
+</span><span class="lnt">42
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">Observation</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="p">@</span><span class="n">Observable</span>
+</span></span><span class="line"><span class="cl"><span class="kr">final</span> <span class="kd">class</span> <span class="nc">LedgerState</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">enum</span> <span class="nc">Stage</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="k">case</span> <span class="n">scan</span>
+</span></span><span class="line"><span class="cl">        <span class="k">case</span> <span class="n">commit</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">stage</span><span class="p">:</span> <span class="n">Stage</span> <span class="p">=</span> <span class="p">.</span><span class="n">scan</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">saved</span> <span class="p">=</span> <span class="kc">false</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="kd">struct</span> <span class="nc">LedgerProfile</span><span class="p">:</span> <span class="n">LanguageModelSession</span><span class="p">.</span><span class="n">DynamicProfile</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">state</span><span class="p">:</span> <span class="n">LedgerState</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">store</span><span class="p">:</span> <span class="n">ExpenseStore</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">var</span> <span class="nv">body</span><span class="p">:</span> <span class="n">some</span> <span class="n">LanguageModelSession</span><span class="p">.</span><span class="n">DynamicProfile</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="k">switch</span> <span class="n">state</span><span class="p">.</span><span class="n">stage</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="k">case</span> <span class="p">.</span><span class="n">scan</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">            <span class="n">Profile</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="n">Instructions</span><span class="p">(</span><span class="s">&#34;&#34;&#34;
+</span></span></span><span class="line"><span class="cl"><span class="s">                你只负责读小票。提取商户、金额、日期、分类。
+</span></span></span><span class="line"><span class="cl"><span class="s">                看不清的字段留空，不要猜测数字。
+</span></span></span><span class="line"><span class="cl"><span class="s">                &#34;&#34;&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">                <span class="n">OCRTool</span><span class="p">()</span>
+</span></span><span class="line"><span class="cl">            <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">        <span class="k">case</span> <span class="p">.</span><span class="n">commit</span><span class="p">:</span>
+</span></span><span class="line"><span class="cl">            <span class="n">Profile</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="n">Instructions</span><span class="p">(</span><span class="s">&#34;&#34;&#34;
+</span></span></span><span class="line"><span class="cl"><span class="s">                调用 saveExpense 保存账目，保存成功后用一句话总结。
+</span></span></span><span class="line"><span class="cl"><span class="s">                &#34;&#34;&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">                <span class="n">SaveExpenseTool</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">store</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="p">}</span>
+</span></span><span class="line"><span class="cl">            <span class="p">.</span><span class="n">toolCallingMode</span><span class="p">(</span><span class="n">state</span><span class="p">.</span><span class="n">saved</span> <span class="p">?</span> <span class="p">.</span><span class="n">disallowed</span> <span class="p">:</span> <span class="p">.</span><span class="kr">required</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">            <span class="p">.</span><span class="n">onToolCall</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">                <span class="n">state</span><span class="p">.</span><span class="n">saved</span> <span class="p">=</span> <span class="kc">true</span>
+</span></span><span class="line"><span class="cl">            <span class="p">}</span>
+</span></span><span class="line"><span class="cl">        <span class="p">}</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>这段代码里有两个关键设计。</p>
+<p>第一，扫描阶段只给 <code>OCRTool</code>。模型没有写能力，就不存在“误保存”的风险。</p>
+<p>第二，提交阶段用 <code>.required</code> 强制模型必须调工具，同时用 <code>state.saved</code> 做退出条件。工具调用完成后把 <code>saved</code> 置为 true，profile 重新求值时模式变成 <code>.disallowed</code>，模型才能给出最终回答。如果不加这个闸门，<code>.required</code> 会让模型一直调工具，直到上下文耗尽。</p>
+<h2 id="把图片交给模型">把图片交给模型</h2>
+<p>调用侧比想象中短。图片用 <code>Attachment</code> 包起来，给一个稳定的 label，OCR 工具才能定位到它。</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt"> 1
+</span><span class="lnt"> 2
+</span><span class="lnt"> 3
+</span><span class="lnt"> 4
+</span><span class="lnt"> 5
+</span><span class="lnt"> 6
+</span><span class="lnt"> 7
+</span><span class="lnt"> 8
+</span><span class="lnt"> 9
+</span><span class="lnt">10
+</span><span class="lnt">11
+</span><span class="lnt">12
+</span><span class="lnt">13
+</span><span class="lnt">14
+</span><span class="lnt">15
+</span><span class="lnt">16
+</span><span class="lnt">17
+</span><span class="lnt">18
+</span><span class="lnt">19
+</span><span class="lnt">20
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">UIKit</span>
+</span></span><span class="line"><span class="cl"><span class="kd">import</span> <span class="nc">Vision</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl"><span class="p">@</span><span class="n">MainActor</span>
+</span></span><span class="line"><span class="cl"><span class="kd">func</span> <span class="nf">scanReceipt</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">    <span class="n">image</span><span class="p">:</span> <span class="n">UIImage</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">state</span><span class="p">:</span> <span class="n">LedgerState</span><span class="p">,</span>
+</span></span><span class="line"><span class="cl">    <span class="n">store</span><span class="p">:</span> <span class="n">ExpenseStore</span>
+</span></span><span class="line"><span class="cl"><span class="p">)</span> <span class="n">async</span> <span class="kr">throws</span> <span class="p">-&gt;</span> <span class="n">ExpenseDraft</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">session</span> <span class="p">=</span> <span class="n">LanguageModelSession</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">        <span class="n">profile</span><span class="p">:</span> <span class="n">LedgerProfile</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">store</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">)</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="kd">let</span> <span class="nv">response</span> <span class="p">=</span> <span class="k">try</span> <span class="n">await</span> <span class="n">session</span><span class="p">.</span><span class="n">respond</span><span class="p">(</span><span class="n">generating</span><span class="p">:</span> <span class="n">ExpenseDraft</span><span class="p">.</span><span class="kc">self</span><span class="p">)</span> <span class="p">{</span>
+</span></span><span class="line"><span class="cl">        <span class="s">&#34;读取这张小票，提取商户、金额、日期和分类。&#34;</span>
+</span></span><span class="line"><span class="cl">        <span class="n">Attachment</span><span class="p">(</span><span class="n">image</span><span class="p">).</span><span class="n">label</span><span class="p">(</span><span class="s">&#34;receipt&#34;</span><span class="p">)</span>
+</span></span><span class="line"><span class="cl">    <span class="p">}</span>
+</span></span><span class="line"><span class="cl">
+</span></span><span class="line"><span class="cl">    <span class="k">return</span> <span class="n">response</span><span class="p">.</span><span class="n">content</span>
+</span></span><span class="line"><span class="cl"><span class="p">}</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>用户确认后，切阶段再发一轮：</p>
+<div class="highlight"><div class="chroma">
+<table class="lntable"><tr><td class="lntd">
+<pre tabindex="0" class="chroma"><code><span class="lnt">1
+</span><span class="lnt">2
+</span><span class="lnt">3
+</span><span class="lnt">4
+</span></code></pre></td>
+<td class="lntd">
+<pre tabindex="0" class="chroma"><code class="language-swift" data-lang="swift"><span class="line"><span class="cl"><span class="n">state</span><span class="p">.</span><span class="n">stage</span> <span class="p">=</span> <span class="p">.</span><span class="n">commit</span>
+</span></span><span class="line"><span class="cl"><span class="kd">let</span> <span class="nv">result</span> <span class="p">=</span> <span class="k">try</span> <span class="n">await</span> <span class="n">session</span><span class="p">.</span><span class="n">respond</span><span class="p">(</span>
+</span></span><span class="line"><span class="cl">    <span class="n">to</span><span class="p">:</span> <span class="s">&#34;保存这笔账：</span><span class="si">\(</span><span class="n">draft</span><span class="p">.</span><span class="n">merchant</span><span class="si">)</span><span class="s">，</span><span class="si">\(</span><span class="n">draft</span><span class="p">.</span><span class="n">total</span><span class="si">)</span><span class="s"> 元，分类 </span><span class="si">\(</span><span class="n">draft</span><span class="p">.</span><span class="n">category</span><span class="si">)</span><span class="s">&#34;</span>
+</span></span><span class="line"><span class="cl"><span class="p">)</span>
+</span></span></code></pre></td></tr></table>
+</div>
+</div><p>注意，<code>session</code> 要复用。<code>LanguageModelSession</code> 会保留 transcript，图片和第一轮提取结果都还在上下文里。如果每次新建 session，模型就得重新读图，既慢又浪费 token。</p>
+<h2 id="五个实际会踩的坑">五个实际会踩的坑</h2>
+<p><strong>1. OCRTool 在模拟器里不可用</strong></p>
+<p>Apple 文档明确写了 <code>OCRTool</code> 不支持 Simulator。第一次跑不起来别怀疑代码，换真机。单元测试里可以用协议包一层，在模拟器注入假实现。</p>
+<p><strong>2. 工具描述就是 prompt</strong></p>
+<p>模型靠 <code>name</code> 和 <code>description</code> 选工具。描述写“处理数据”等于没写；写“查询本月剩余预算，amount 单位是元”才有用。但描述也别太长，它会占用本就不宽裕的 4K 上下文。</p>
+<p><strong>3. 图片 label 要稳定</strong></p>
+<p><code>Attachment(image).label(&quot;receipt&quot;)</code> 里的 label 是模型调用图像工具时的引用名。用随机 UUID 或每次变化的位置描述，模型很难把工具调用和具体图片对上。多图场景下，label 尤其要可读、可复现。</p>
+<p><strong>4. 4K 上下文比你想的紧</strong></p>
+<p>系统端侧模型只有 4K 上下文。一张大图会吃掉大量 token，再叠加 OCR 文本和工具往返，很容易触顶。拍小票时先缩到长边 1600 像素左右再传，既够 OCR，也省上下文。长会话不要硬塞，用 <code>historyTransform</code> 或 <code>rollingWindow</code> 做裁剪；但要知道，改历史会让 KV cache 失效，下一次首 token 会变慢。</p>
+<p><strong>5. 写操作必须有审计</strong></p>
+<p>模型可以生成“已保存”的文字，但不代表数据真的落库。工具返回值要来自真实存储，保存失败要抛错，不要返回一句“好的”。涉及金额、删除、发送这类副作用，统一加确认步骤和操作日志。</p>
+<h2 id="什么时候别硬上端侧">什么时候别硬上端侧</h2>
+<p>端侧 Agent 的边界很清楚：模型小、上下文短、工具调用轮次少。超过这个范围，体验会明显下降。</p>
+<ul>
+<li>需要跨多个数据源做多跳推理：用 PCC 或服务端模型，端侧只做前置抽取</li>
+<li>需要实时联网数据：工具可以发请求，但要明确隐私边界，别把用户原图直接传出去</li>
+<li>高频批量写入：不要让模型直接操作数据库，让它生成草稿，业务代码负责校验和落库</li>
+<li>Android 端：对应能力可以看 Gemini Nano 的 ML Kit GenAI API，或者用 MediaPipe LLM Inference 自带模型；API 形态不同，但“结构化参数 + 工具 + 确认”这套设计是通用的</li>
+</ul>
+<h2 id="小结">小结</h2>
+<p>端侧 Agent 的门槛，从来不是模型够不够聪明，而是工程上能不能把“模型输出”变成“可靠动作”。iOS 27 给的三样东西刚好补上这个缺口：</p>
+<ul>
+<li><code>@Generable</code> 解决参数格式不可靠</li>
+<li><code>Tool</code> 解决模型碰不到本地能力</li>
+<li><code>DynamicProfile</code> 解决不同阶段该给什么权限</li>
+</ul>
+<p>先用只读工具跑通链路，再给写操作加确认和退出条件，最后才考虑接 PCC 或自带模型。这个顺序反了，调试成本会高很多。</p>
+<p>代码基于 iOS 27 正式版 API，截至 2026-12-21 验证。Foundation Models 的模型会随系统更新换代，升级 iOS 后建议重新跑一遍工具调用回归，别默认旧 prompt 在新模型上行为不变。</p>
+</div><div class="post-footer" id="post-footer">
+    <div class="post-info">
+        <div class="post-info-line">
+            <div class="post-info-mod">
+                <span>更新于 2026-12-21</span>
+            </div></div>
+        <div class="post-info-line">
+            <div class="post-info-md"></div>
+            <div class="post-info-share">
+                <span><a href="javascript:void(0);" title="分享到 Twitter" data-sharer="twitter" data-url="https://www.ithome.me/post/2026/12/21/on-device-agent-foundation-models/" data-title="端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具" data-via="ChenCiki" data-hashtags="端侧AI,Foundation Models,AI Agent,Tool Calling,iOS 27,Swift"><i class="fab fa-twitter fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 Linkedin" data-sharer="linkedin" data-url="https://www.ithome.me/post/2026/12/21/on-device-agent-foundation-models/"><i class="fab fa-linkedin fa-fw" aria-hidden="true"></i></a><a href="javascript:void(0);" title="分享到 微博" data-sharer="weibo" data-url="https://www.ithome.me/post/2026/12/21/on-device-agent-foundation-models/" data-title="端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具" data-ralateuid="xxx"><i class="fab fa-weibo fa-fw" aria-hidden="true"></i></a></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="post-info-more">
+        <section class="post-tags"><i class="fas fa-tags fa-fw" aria-hidden="true"></i>&nbsp;<a href="/tags/%E7%AB%AF%E4%BE%A7ai/">端侧AI</a>,&nbsp;<a href="/tags/foundation-models/">Foundation Models</a>,&nbsp;<a href="/tags/ai-agent/">AI Agent</a>,&nbsp;<a href="/tags/tool-calling/">Tool Calling</a>,&nbsp;<a href="/tags/ios-27/">IOS 27</a>,&nbsp;<a href="/tags/swift/">Swift</a></section>
+        <section>
+            <span><a href="javascript:void(0);" onclick="window.history.back();">返回</a></span>&nbsp;|&nbsp;<span><a href="/">主页</a></span>
+        </section>
+    </div>
+
+    <div class="post-nav"><a href="/post/2026/12/14/github-trending-weekly/" class="prev" rel="prev" title="GitHub Trending 周报 - 2026-12-14"><i class="fas fa-angle-left fa-fw" aria-hidden="true"></i>GitHub Trending 周报 - 2026-12-14</a></div>
+</div>
+<div id="comments"><div id="gitalk" class="comment"></div><noscript>
+                Please enable JavaScript to view the comments powered by <a href="https://github.com/gitalk/gitalk"></a>Gitalk</a>.
+            </noscript></div></article></div>
+            </main><footer class="footer">
+        <div class="footer-container"><div class="footer-line" itemscope itemtype="http://schema.org/CreativeWork"><i class="far fa-copyright fa-fw" aria-hidden="true"></i><span itemprop="copyrightYear">2011 - 2026</span><span class="author" itemprop="copyrightHolder">&nbsp;<a href="https://www.ithome.me/" target="_blank">Simon Chen</a></span>&nbsp;|&nbsp;<span class="license"><a rel="license external nofollow noopener noreferrer" href="https://creativecommons.org/licenses/by-nc-nd/4.0/" target="_blank">CC BY-NC-ND 4.0</a></span></div>
+        </div>
+    </footer></div>
+
+        <div id="fixed-buttons"><a href="#" id="back-to-top" class="fixed-button" title="回到顶部">
+                <i class="fas fa-arrow-up fa-fw" aria-hidden="true"></i>
+            </a><a href="#" id="view-comments" class="fixed-button" title="查看评论">
+                <i class="fas fa-comment fa-fw" aria-hidden="true"></i>
+            </a>
+        </div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/css/lightgallery-bundle.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.css"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.css"><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/gitalk@1.7.2/dist/gitalk.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/autocomplete.js@0.38.1/dist/autocomplete.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lunr@2.3.9/lunr.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.stemmer.support.min.js"></script><script type="text/javascript" src="/lib/lunr/lunr.zh.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lazysizes@5.3.1/lazysizes.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/lightgallery.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/thumbnail/lg-thumbnail.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/lightgallery@2.4.0/plugins/zoom/lg-zoom.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/clipboard@2.0.11/dist/clipboard.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/sharer.js@0.5.1/sharer.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/katex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/auto-render.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/copy-tex.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/katex@0.15.3/dist/contrib/mhchem.min.js"></script><script type="text/javascript" src="https://cdn.jsdelivr.net/npm/cookieconsent@3.1.1/build/cookieconsent.min.js"></script><script type="text/javascript">window.config={"code":{"copyTitle":"复制到剪贴板","maxShownLines":50},"comment":{"gitalk":{"admin":["cikichen"],"clientID":"be0f52370ed1285b6c7c","clientSecret":"734a7d8d0ded346ca7a3d565d57de3f8eeb2850b","id":"2026-12-21T00:00:00Z","owner":"cikichen","repo":"gitalk","title":"端侧 Agent 实战：用 iOS 27 Foundation Models 让模型自己调工具"}},"cookieconsent":{"content":{"dismiss":"我知道了","link":"了解更多","message":"本网站使用 Cookies 来改善您的浏览体验."},"enable":true,"palette":{"button":{"background":"#f0f0f0"},"popup":{"background":"#1aa3ff"}},"theme":"edgeless"},"lightgallery":true,"math":{"delimiters":[{"display":true,"left":"$$","right":"$$"},{"display":true,"left":"\\[","right":"\\]"},{"display":true,"left":"\\begin{equation}","right":"\\end{equation}"},{"display":true,"left":"\\begin{equation*}","right":"\\end{equation*}"},{"display":true,"left":"\\begin{align}","right":"\\end{align}"},{"display":true,"left":"\\begin{align*}","right":"\\end{align*}"},{"display":true,"left":"\\begin{alignat}","right":"\\end{alignat}"},{"display":true,"left":"\\begin{alignat*}","right":"\\end{alignat*}"},{"display":true,"left":"\\begin{gather}","right":"\\end{gather}"},{"display":true,"left":"\\begin{CD}","right":"\\end{CD}"},{"display":false,"left":"$","right":"$"},{"display":false,"left":"\\(","right":"\\)"}],"strict":false},"search":{"highlightTag":"em","lunrIndexURL":"/index.json","lunrLanguageCode":"zh","lunrSegmentitURL":"/lib/lunr/lunr.segmentit.js","maxResultLength":10,"noResultsFound":"没有找到结果","snippetLength":50,"type":"lunr"}};</script><script type="text/javascript" src="/js/theme.min.js"></script></body>
+</html>
